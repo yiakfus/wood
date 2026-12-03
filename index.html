@@ -157,9 +157,10 @@ const TREE_ALPHA_NEAR = 100;
 const TREE_ALPHA_FAR = 350;
 const TREE_ALPHA_MIN = 0.25;
 
-// ★ Анимация ежа и волка
+// ★ Анимация ежа, волка, охотника
 const HEDGEHOG_ANIM_FPS = 9;
 const WOLF_ANIM_FPS = 9;
+const HUNTER_SHOOT_FPS = 12;
 
 const DIFFICULTIES = {
     easy: {
@@ -200,6 +201,7 @@ const SPRITES = {
     wolf:          { path: 'https://yiakfus.github.io/wood/asset/sprites/wolf.png',          size: 90, loaded: false },
     wolf_run:      { path: 'https://yiakfus.github.io/wood/wolf_run.png',      size: 90, loaded: false },
     hunter:        { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter.png',        size: 60, loaded: false },
+    hunter_shoot:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter_shoot.png',  size: 60, loaded: false },
     campfire:      { path: 'https://yiakfus.github.io/wood/asset/sprites/campfire.png',      size: 72, loaded: false },
     tree:          { path: 'https://yiakfus.github.io/wood/asset/sprites/tree.png',          size: 200, loaded: false },
     rock:          { path: 'https://yiakfus.github.io/wood/asset/sprites/rock2.png',         size: 56, loaded: false },
@@ -270,6 +272,12 @@ const campfire = { x: 1200, y: 865, radius: 26 };
 let hedgehogDir = 0;
 let hedgehogFrame = 0;
 let hedgehogAnimTime = 0;
+
+// ★ Состояние анимации охотника
+let hunterDir = 0;
+let hunterFrame = 0;
+let hunterAnimTime = 0;
+let hunterShooting = false;
 
 let obstacles = [];
 let bushes    = [];
@@ -460,13 +468,12 @@ function drawShadow(x, y, radius, opacity = 0.4) {
     ctx.fill();
 }
 
-// ★ Определение направления по углу
 function angleToDir(angle) {
     const a = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    if (a < Math.PI / 4 || a >= Math.PI * 7 / 4) return 1;  // вправо
-    if (a < Math.PI * 3 / 4) return 0;                      // вниз
-    if (a < Math.PI * 5 / 4) return 2;                      // влево
-    return 3;                                               // вверх
+    if (a < Math.PI / 4 || a >= Math.PI * 7 / 4) return 1;
+    if (a < Math.PI * 3 / 4) return 0;
+    if (a < Math.PI * 5 / 4) return 2;
+    return 3;
 }
 
 function drawWolfEyes(w) {
@@ -493,7 +500,7 @@ function drawHeart(cx, cy, size, fill, outline, alpha = 1) {
     ctx.restore();
 }
 
-// ★ Рисует ежа с учётом направления и кадра
+// ★ Рисует ежа
 function drawHedgehog() {
     drawShadow(hedgehog.x, hedgehog.y + 8, 16);
     ctx.globalAlpha = isHedgehogHidden() ? 0.5 : 1;
@@ -504,13 +511,8 @@ function drawHedgehog() {
         const sx = hedgehogFrame * fw;
         const sy = hedgehogDir * fh;
         const size = SPRITES.hedgehog.size;
-        ctx.drawImage(
-            walk.img,
-            sx, sy, fw, fh,
-            hedgehog.x - size / 2,
-            hedgehog.y - size / 2,
-            size, size
-        );
+        ctx.drawImage(walk.img, sx, sy, fw, fh,
+            hedgehog.x - size / 2, hedgehog.y - size / 2, size, size);
     } else {
         drawRotatedSprite('hedgehog', hedgehog.x, hedgehog.y,
             hedgehog.angle + ROT_OFFSET_HEDGEHOG, SPRITES.hedgehog.size);
@@ -518,7 +520,7 @@ function drawHedgehog() {
     ctx.globalAlpha = 1;
 }
 
-// ★ Рисует кадр волка из листа
+// ★ Рисует кадр волка
 function drawWolfFrame(w, x, y) {
     const run = SPRITES.wolf_run;
     if (run.loaded) {
@@ -527,8 +529,7 @@ function drawWolfFrame(w, x, y) {
         const sx = (w.animFrame || 0) * fw;
         const sy = (w.dir || 0) * fh;
         const size = SPRITES.wolf.size;
-        ctx.drawImage(run.img, sx, sy, fw, fh,
-            x - size/2, y - size/2, size, size);
+        ctx.drawImage(run.img, sx, sy, fw, fh, x - size/2, y - size/2, size, size);
     } else {
         drawRotatedSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
     }
@@ -542,10 +543,24 @@ function drawDarkWolfFrame(w, x, y) {
         const sx = (w.animFrame || 0) * fw;
         const sy = (w.dir || 0) * fh;
         const size = SPRITES.wolf.size;
-        ctx.drawImage(run.darkImg, sx, sy, fw, fh,
-            x - size/2, y - size/2, size, size);
+        ctx.drawImage(run.darkImg, sx, sy, fw, fh, x - size/2, y - size/2, size, size);
     } else {
         drawRotatedDarkSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
+    }
+}
+
+// ★ Рисует кадр охотника
+function drawHunterFrame(x, y) {
+    const s = SPRITES.hunter_shoot;
+    if (s.loaded) {
+        const fw = s.img.width / 4;
+        const fh = s.img.height / 4;
+        const sx = hunterFrame * fw;
+        const sy = hunterDir * fh;
+        const size = SPRITES.hunter.size;
+        ctx.drawImage(s.img, sx, sy, fw, fh, x - size/2, y - size/2, size, size);
+    } else {
+        drawRotatedSprite('hunter', x, y, hunter.angle + ROT_OFFSET_HUNTER, SPRITES.hunter.size);
     }
 }
 
@@ -773,6 +788,7 @@ function startGame(diffKey) {
     hedgehog.x = 1200; hedgehog.y = 980; hedgehog.hp = 3; hedgehog.angle = Math.PI / 2;
     hedgehogDir = 0; hedgehogFrame = 0; hedgehogAnimTime = 0;
     hunter.hp = 3; hunter.target = null; hunter.angle = Math.PI / 2; hunter.turnDelay = 0;
+    hunterDir = 0; hunterFrame = 0; hunterAnimTime = 0; hunterShooting = false;
     wolves = []; sparks = []; bullets = []; fireParticles = []; damageFlash = 0;
     hearts = []; deathFx = [];
     fireSpawnAccum = 0;
@@ -1163,7 +1179,7 @@ function updateWolves(dt) {
         });
     });
 
-    // ★ Обновление анимации волков (для всех живых, кроме dying)
+    // ★ Обновление анимации волков
     wolves.forEach(wolf => {
         if (wolf.state === 'dying') return;
         if (wolf.state === 'search') {
@@ -1316,7 +1332,29 @@ function updateHunter(dt) {
             if (block) sparks.push({ x: block.x, y: block.y, ttl: 0.5, maxTtl: 0.5 });
             else fireBullet(hunter.target);
             ammo = 0; reloadTimer = RELOAD_TIME;
+            // ★ Запуск анимации выстрела
+            hunterShooting = true;
+            hunterFrame = 0;
+            hunterAnimTime = 0;
         }
+    }
+
+    // ★ Обновление направления и кадров охотника
+    hunterDir = angleToDir(hunter.angle);
+    if (hunterShooting) {
+        hunterAnimTime += dt;
+        const fd = 1 / HUNTER_SHOOT_FPS;
+        while (hunterAnimTime >= fd) {
+            hunterAnimTime -= fd;
+            hunterFrame++;
+            if (hunterFrame >= 4) {
+                hunterFrame = 0;
+                hunterShooting = false;
+                break;
+            }
+        }
+    } else {
+        hunterFrame = 0;
     }
 }
 function updateSparks(dt) { sparks.forEach(s => s.ttl -= dt); sparks = sparks.filter(s => s.ttl > 0); }
@@ -1330,7 +1368,6 @@ function updateCamera(dt) {
     cam.y += (ty - cam.y) * lerp;
 }
 
-// ★ Рисует волка
 function drawWolf(w) {
     if (w.state === 'dying') {
         const t = w.deathT / DEATH_DURATION;
@@ -1384,12 +1421,8 @@ function drawWolf(w) {
 
 function drawHunter() {
     drawShadow(hunter.x, hunter.y + 12, 22);
-    drawRotatedSprite('hunter', hunter.x, hunter.y, hunter.angle + ROT_OFFSET_HUNTER, SPRITES.hunter.size);
-    ctx.save();
-    ctx.translate(hunter.x, hunter.y); ctx.rotate(hunter.angle);
-    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(16, -3, 28, 6);
-    ctx.fillStyle = '#5a5a5a'; ctx.fillRect(40, -4, 8, 8);
-    ctx.restore();
+    drawHunterFrame(hunter.x, hunter.y);
+    // Ствол убран — предполагается, что ружьё нарисовано в спрайте hunter_shoot.png
     if (hunter.target && !hunter.target.dead && hunter.target.state !== 'dying') {
         const canFire = ammo > 0;
         const block = getLOSBlock(hunter, hunter.target);
@@ -1435,7 +1468,6 @@ function draw() {
     ctx.fillStyle = '#050a07';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Трава
     if (grassCanvas) {
         const viewLeft = Math.max(0, cam.x);
         const viewTop = Math.max(0, cam.y);
@@ -1444,13 +1476,11 @@ function draw() {
         const sx = viewLeft, sy = viewTop;
         const sw = viewRight - viewLeft, sh = viewBottom - viewTop;
         if (sw > 0 && sh > 0) {
-            ctx.drawImage(grassCanvas,
-                sx, sy, sw, sh,
+            ctx.drawImage(grassCanvas, sx, sy, sw, sh,
                 (sx - cam.x) * ZOOM, (sy - cam.y) * ZOOM, sw * ZOOM, sh * ZOOM);
         }
     }
 
-    // Свечение костра на земле
     ctx.save();
     ctx.scale(ZOOM, ZOOM);
     ctx.translate(-cam.x, -cam.y);
@@ -1463,13 +1493,11 @@ function draw() {
     ctx.beginPath(); ctx.arc(campfire.x, campfire.y, campfire.radius * 4.5 * pulse, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // Фильтрация по камере
     const viewLeft = cam.x - 200;
     const viewRight = cam.x + viewW() + 200;
     const viewTop = cam.y - 300;
     const viewBottom = cam.y + viewH() + 200;
 
-    // Сбор drawables
     const drawables = [];
     obstacles.forEach(o => {
         if (o.x < viewLeft || o.x > viewRight || o.y < viewTop || o.y > viewBottom) return;
@@ -1524,21 +1552,12 @@ function draw() {
             ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
             ctx.fillText(trap.active ? 'готово' : (Math.min(TRAP_RELOAD_KILLS, killsSinceReload) + '/' + TRAP_RELOAD_KILLS), trap.x, trap.y + 5);
         }
-        else if (d.kind === 'wolf') {
-            drawWolf(d.ref);
-        }
-        else if (d.kind === 'hunter') {
-            drawHunter();
-        }
-        else if (d.kind === 'hedgehog') {
-            drawHedgehog();
-        }
-        else if (d.kind === 'campfire') {
-            drawSprite('campfire', campfire.x, campfire.y, SPRITES.campfire.size);
-        }
+        else if (d.kind === 'wolf') drawWolf(d.ref);
+        else if (d.kind === 'hunter') drawHunter();
+        else if (d.kind === 'hedgehog') drawHedgehog();
+        else if (d.kind === 'campfire') drawSprite('campfire', campfire.x, campfire.y, SPRITES.campfire.size);
     });
 
-    // Частицы и эффекты
     hearts.forEach(h => {
         const bob = Math.sin(h.bobPhase) * 4;
         const alpha = h.life < 3 ? (h.life / 3) * 0.8 + 0.2 : 1;
@@ -1605,7 +1624,6 @@ function draw() {
 
     ctx.restore();
 
-    // ===== СЛОЙ ТЬМЫ =====
     const cx = (campfire.x - cam.x) * ZOOM, cy = (campfire.y - cam.y) * ZOOM;
     const litR = 200 * ZOOM, darkR = 550 * ZOOM;
     const darkGrad = ctx.createRadialGradient(cx, cy, litR, cx, cy, darkR);
@@ -1615,7 +1633,6 @@ function draw() {
     darkGrad.addColorStop(1, 'rgba(0, 0, 0, 1)');
     ctx.fillStyle = darkGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Фонарик ежа
     const hx = (hedgehog.x - cam.x) * ZOOM, hy = (hedgehog.y - cam.y) * ZOOM;
     const hGrad = ctx.createRadialGradient(hx, hy, 0, hx, hy, 300 * (ZOOM / 2.2));
     hGrad.addColorStop(0, 'rgba(255, 220, 150, 0.32)');
@@ -1623,7 +1640,6 @@ function draw() {
     hGrad.addColorStop(1, 'rgba(255, 220, 150, 0)');
     ctx.fillStyle = hGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Силуэты деревьев в темноте
     ctx.save();
     ctx.scale(ZOOM, ZOOM);
     ctx.translate(-cam.x, -cam.y);
@@ -1639,7 +1655,6 @@ function draw() {
     ctx.globalAlpha = 1;
     ctx.restore();
 
-    // Глаза волков в темноте
     ctx.save();
     ctx.scale(ZOOM, ZOOM);
     ctx.translate(-cam.x, -cam.y);
@@ -1655,7 +1670,6 @@ function draw() {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // HUD
     document.getElementById('hedgehogHP').textContent = Math.max(0, hedgehog.hp);
     document.getElementById('hunterHP').textContent   = Math.max(0, hunter.hp);
     document.getElementById('reloadStatus').textContent = reloadTimer > 0 ? reloadTimer.toFixed(1) + 'с' : 'Готов';
