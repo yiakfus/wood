@@ -157,8 +157,9 @@ const TREE_ALPHA_NEAR = 100;
 const TREE_ALPHA_FAR = 350;
 const TREE_ALPHA_MIN = 0.25;
 
-// ★ Анимация ежа
+// ★ Анимация ежа и волка
 const HEDGEHOG_ANIM_FPS = 9;
+const WOLF_ANIM_FPS = 9;
 
 const DIFFICULTIES = {
     easy: {
@@ -197,11 +198,12 @@ const SPRITES = {
     hedgehog:      { path: 'https://yiakfus.github.io/wood/asset/sprites/hedgehog.png',      size: 46, loaded: false },
     hedgehog_run:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hedgehog_run.png',  size: 46, loaded: false },
     wolf:          { path: 'https://yiakfus.github.io/wood/asset/sprites/wolf.png',          size: 90, loaded: false },
+    wolf_run:      { path: 'https://yiakfus.github.io/wood/wolf_run.png',      size: 90, loaded: false },
     hunter:        { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter.png',        size: 60, loaded: false },
     campfire:      { path: 'https://yiakfus.github.io/wood/asset/sprites/campfire.png',      size: 72, loaded: false },
     tree:          { path: 'https://yiakfus.github.io/wood/asset/sprites/tree.png',          size: 200, loaded: false },
-    rock:          { path: 'https://yiakfus.github.io/wood/asset/sprites/rock2.png',          size: 56, loaded: false },
-    bush:          { path: 'https://yiakfus.github.io/wood/asset/sprites/bush2.png',          size: 140, loaded: false },
+    rock:          { path: 'https://yiakfus.github.io/wood/asset/sprites/rock2.png',         size: 56, loaded: false },
+    bush:          { path: 'https://yiakfus.github.io/wood/asset/sprites/bush2.png',         size: 140, loaded: false },
     trap:          { path: 'https://yiakfus.github.io/wood/asset/sprites/trap.png',          size: 96, loaded: false },
     grass:         { path: 'https://yiakfus.github.io/wood/asset/sprites/grass.png',         size: 96, loaded: false },
 };
@@ -252,7 +254,7 @@ for (const key in SPRITES) {
     s.img.onload  = () => {
         s.loaded = true;
         console.log('✓', key);
-        if (key === 'wolf') makeDarkVersion(key);
+        if (key === 'wolf' || key === 'wolf_run') makeDarkVersion(key);
         if (key === 'tree') makeTreeVariants();
     };
     s.img.onerror = () => { console.error('✗ не загрузился:', s.path); };
@@ -265,8 +267,8 @@ const hunter   = { x: 1200, y: 800, radius: 18, hp: 3, target: null, angle: Math
 const campfire = { x: 1200, y: 865, radius: 26 };
 
 // ★ Состояние анимации ежа
-let hedgehogDir = 0;        // 0=вниз, 1=вправо, 2=влево, 3=вверх
-let hedgehogFrame = 0;      // 0–3
+let hedgehogDir = 0;
+let hedgehogFrame = 0;
 let hedgehogAnimTime = 0;
 
 let obstacles = [];
@@ -457,6 +459,16 @@ function drawShadow(x, y, radius, opacity = 0.4) {
     ctx.fillStyle = `rgba(0, 0, 0, ${opacity})`;
     ctx.fill();
 }
+
+// ★ Определение направления по углу
+function angleToDir(angle) {
+    const a = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (a < Math.PI / 4 || a >= Math.PI * 7 / 4) return 1;  // вправо
+    if (a < Math.PI * 3 / 4) return 0;                      // вниз
+    if (a < Math.PI * 5 / 4) return 2;                      // влево
+    return 3;                                               // вверх
+}
+
 function drawWolfEyes(w) {
     const eyeDist = 10, eyeSpread = 6;
     const perp = w.angle + Math.PI / 2;
@@ -487,8 +499,8 @@ function drawHedgehog() {
     ctx.globalAlpha = isHedgehogHidden() ? 0.5 : 1;
     const walk = SPRITES.hedgehog_run;
     if (walk.loaded) {
-        const fw = walk.img.width / 4;   // 128
-        const fh = walk.img.height / 4;  // 128
+        const fw = walk.img.width / 4;
+        const fh = walk.img.height / 4;
         const sx = hedgehogFrame * fw;
         const sy = hedgehogDir * fh;
         const size = SPRITES.hedgehog.size;
@@ -500,11 +512,41 @@ function drawHedgehog() {
             size, size
         );
     } else {
-        // Fallback — старый вращающийся спрайт
         drawRotatedSprite('hedgehog', hedgehog.x, hedgehog.y,
             hedgehog.angle + ROT_OFFSET_HEDGEHOG, SPRITES.hedgehog.size);
     }
     ctx.globalAlpha = 1;
+}
+
+// ★ Рисует кадр волка из листа
+function drawWolfFrame(w, x, y) {
+    const run = SPRITES.wolf_run;
+    if (run.loaded) {
+        const fw = run.img.width / 4;
+        const fh = run.img.height / 4;
+        const sx = (w.animFrame || 0) * fw;
+        const sy = (w.dir || 0) * fh;
+        const size = SPRITES.wolf.size;
+        ctx.drawImage(run.img, sx, sy, fw, fh,
+            x - size/2, y - size/2, size, size);
+    } else {
+        drawRotatedSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
+    }
+}
+
+function drawDarkWolfFrame(w, x, y) {
+    const run = SPRITES.wolf_run;
+    if (run.darkImg) {
+        const fw = run.darkImg.width / 4;
+        const fh = run.darkImg.height / 4;
+        const sx = (w.animFrame || 0) * fw;
+        const sy = (w.dir || 0) * fh;
+        const size = SPRITES.wolf.size;
+        ctx.drawImage(run.darkImg, sx, sy, fw, fh,
+            x - size/2, y - size/2, size, size);
+    } else {
+        drawRotatedDarkSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
+    }
 }
 
 function computeBaseZoom() {
@@ -792,14 +834,16 @@ function spawnWolf() {
         wolves.push({
             x, y, radius: 14, targetingHedgehog: false, state: 'hunt',
             searchTimer: 0, angle: Math.PI / 2, patienceT: 0,
-            postBite: false, postBiteT: 0
+            postBite: false, postBiteT: 0,
+            animTime: 0, animFrame: 0, dir: 0
         });
         return;
     }
     wolves.push({
         x: 100, y: 100, radius: 14, targetingHedgehog: false, state: 'hunt',
         searchTimer: 0, angle: Math.PI / 2, patienceT: 0,
-        postBite: false, postBiteT: 0
+        postBite: false, postBiteT: 0,
+        animTime: 0, animFrame: 0, dir: 0
     });
 }
 function rayCircle(ox, oy, dx, dy, cx, cy, r) {
@@ -908,14 +952,12 @@ function updateHedgehog(dt) {
         hedgehog.y += (vy / len) * HEDGEHOG_SPEED * dt;
         hedgehog.angle = Math.atan2(vy, vx);
 
-        // Направление: горизонталь приоритетнее, если |vx| > |vy|
         if (Math.abs(vx) > Math.abs(vy)) {
-            hedgehogDir = vx > 0 ? 1 : 2;   // вправо / влево
+            hedgehogDir = vx > 0 ? 1 : 2;
         } else {
-            hedgehogDir = vy > 0 ? 0 : 3;   // вниз / вверх
+            hedgehogDir = vy > 0 ? 0 : 3;
         }
 
-        // Прокрутка кадров
         hedgehogAnimTime += dt;
         const frameDur = 1 / HEDGEHOG_ANIM_FPS;
         if (hedgehogAnimTime >= frameDur) {
@@ -923,7 +965,6 @@ function updateHedgehog(dt) {
             hedgehogAnimTime -= frameDur;
         }
     } else {
-        // Стоит — 0-й кадр текущего направления, таймер сброшен
         hedgehogFrame = 0;
         hedgehogAnimTime = 0;
     }
@@ -1121,6 +1162,24 @@ function updateWolves(dt) {
             if (trap.active && dist(wolf, trap) < trap.r) { trap.active = false; killWolf(wolf, true); }
         });
     });
+
+    // ★ Обновление анимации волков (для всех живых, кроме dying)
+    wolves.forEach(wolf => {
+        if (wolf.state === 'dying') return;
+        if (wolf.state === 'search') {
+            wolf.animFrame = 0;
+            wolf.animTime = 0;
+            return;
+        }
+        wolf.animTime = (wolf.animTime || 0) + dt;
+        const fd = 1 / WOLF_ANIM_FPS;
+        if (wolf.animTime >= fd) {
+            wolf.animTime -= fd;
+            wolf.animFrame = ((wolf.animFrame || 0) + 1) % 4;
+        }
+        wolf.dir = angleToDir(wolf.angle);
+    });
+
     separateWolves();
     wolves = wolves.filter(w => {
         if (w.dead) return false;
@@ -1293,7 +1352,7 @@ function drawWolf(w) {
         ctx.strokeStyle = `rgba(255, 80, 80, ${0.35 + puls * 0.45})`;
         ctx.lineWidth = 2; ctx.stroke();
         drawShadow(w.x, w.y + 8, 18, 0.5);
-        drawRotatedDarkSprite('wolf', w.x, w.y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
+        drawDarkWolfFrame(w, w.x, w.y);
         const prevA = ctx.globalAlpha;
         ctx.globalAlpha = 0.45;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
@@ -1309,7 +1368,7 @@ function drawWolf(w) {
         else if (w.state === 'retreat' || w.state === 'circle' || w.state === 'approach') tint = 'rgba(200, 180, 60, 0.25)';
         else tint = 'rgba(200, 30, 30, 0.28)';
         ctx.beginPath(); ctx.arc(w.x, w.y, 26, 0, Math.PI * 2); ctx.fillStyle = tint; ctx.fill();
-        drawRotatedSprite('wolf', w.x, w.y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
+        drawWolfFrame(w, w.x, w.y);
     }
     if (w.state === 'search') {
         ctx.fillStyle = '#ffff66'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center';
@@ -1447,7 +1506,6 @@ function draw() {
                 const treeW = o.r * 8 * scale;
                 drawTreeBottom(o, o.y + offY, treeW, alpha);
             } else {
-                // Камни — без тени
                 drawSprite('rock', o.x, o.y + offY, o.r * 2.1 * scale);
             }
         }
