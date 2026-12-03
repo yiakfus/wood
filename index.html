@@ -62,6 +62,42 @@ canvas { display: block; background: #050a07; touch-action: none; }
 #diff-buttons .normal:active { background: #5f5f3d; }
 #diff-buttons .hard:active { background: #5f3d3d; }
 #diff-note { color: #8a9a7a; font-size: clamp(11px, 2.8vw, 12px); margin-bottom: 16px; }
+
+/* ★ Заставка */
+#intro-overlay {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: flex-end; align-items: center;
+    padding: 0 20px calc(40px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to top,
+        rgba(0, 0, 0, 0.88) 0%,
+        rgba(0, 0, 0, 0.45) 28%,
+        rgba(0, 0, 0, 0) 60%);
+    z-index: 8;
+    pointer-events: none;
+}
+#intro-overlay > * { pointer-events: auto; }
+#intro-overlay .intro-btn {
+    display: flex;
+    justify-content: center; align-items: center;
+    min-width: 260px;
+    min-height: 64px;
+    padding: 16px 40px;
+    margin: 6px;
+    background: #3a5a40; color: #fff;
+    border: 2px solid #8b5a2b;
+    font-family: monospace;
+    font-size: clamp(18px, 5vw, 22px);
+    font-weight: bold;
+    letter-spacing: 3px;
+    text-decoration: none;
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+#intro-overlay .intro-btn:active { background: #4a6a50; }
+#intro-overlay #intro-start { background: #2d4a32; border-color: #6fae7b; }
+#intro-overlay #intro-start:active { background: #3d5f42; }
 </style>
 </head>
 <body>
@@ -75,7 +111,13 @@ canvas { display: block; background: #050a07; touch-action: none; }
         <button id="pause-btn">⏸ Пауза</button>
     </div>
 </div>
-<div id="overlay">
+
+<div id="intro-overlay">
+    <button id="intro-start" class="intro-btn">СТАРТ</button>
+    <a id="intro-site" class="intro-btn" href="https://двробинзон.рф" target="_blank" rel="noopener noreferrer">ПЕРЕЙТИ НА САЙТ</a>
+</div>
+
+<div id="overlay" class="hidden">
     <h1 id="ov-title">Ночная тайга</h1>
     <p id="ov-text">Ёж бежит за пальцем или курсором. Волки осторожны: держатся на расстоянии выстрела и ждут момента, чтобы напасть со спины. Заманивай их в ямы. Ёж — приманка: если волк заметил ежа, он забывает об охотнике. Убей 25 волков, чтобы победить.</p>
     <div id="diff-note">Выбери сложность:</div>
@@ -99,6 +141,10 @@ const difficultyEl = document.getElementById('difficulty');
 const diffLabelEl = document.getElementById('diffLabel');
 const diffButtons = document.getElementById('diff-buttons');
 const diffNote = document.getElementById('diff-note');
+
+// ★ Заставка
+const introOverlay = document.getElementById('intro-overlay');
+const introStartBtn = document.getElementById('intro-start');
 
 const WORLD_W = 2400;
 const WORLD_H = 1600;
@@ -157,10 +203,29 @@ const TREE_ALPHA_NEAR = 100;
 const TREE_ALPHA_FAR = 350;
 const TREE_ALPHA_MIN = 0.25;
 
-// ★ Анимация ежа, волка, охотника
 const HEDGEHOG_ANIM_FPS = 9;
 const WOLF_ANIM_FPS = 9;
 const HUNTER_SHOOT_FPS = 12;
+
+// ★ Заставка
+const INTRO_FRAME_COUNT = 22;
+const INTRO_FPS = 5.5;                        // 22 кадра за 4 сек
+const INTRO_PATH = 'https://yiakfus.github.io/wood/asset/intro/';
+const INTRO_PREFIX = 'intro_';                // файлы intro_01.jpg ... intro_22.jpg
+const INTRO_EXT = '.jpg';
+
+const introFrames = [];
+let introLoaded = 0;
+let introCurrentFrame = 0;
+let introAccum = 0;
+
+for (let i = 1; i <= INTRO_FRAME_COUNT; i++) {
+    const img = new Image();
+    img.src = INTRO_PATH + INTRO_PREFIX + String(i).padStart(2, '0') + INTRO_EXT;
+    img.onload  = () => { introLoaded++; console.log('✓ intro', i); };
+    img.onerror = () => { console.error('✗ intro fail', img.src); };
+    introFrames.push(img);
+}
 
 const DIFFICULTIES = {
     easy: {
@@ -198,10 +263,10 @@ let D = DIFFICULTIES[currentDiffKey];
 const SPRITES = {
     hedgehog:      { path: 'https://yiakfus.github.io/wood/asset/sprites/hedgehog.png',      size: 46, loaded: false },
     hedgehog_run:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hedgehog_run.png',  size: 46, loaded: false },
-    wolf:          { path: 'https://yiakfus.github.io/wood/asset/sprites/wolf.png',          size: 80, loaded: false },
-    wolf_run:      { path: 'https://yiakfus.github.io/wood/wolf_run.png',      size: 90, loaded: false },
-    hunter:        { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter.png',        size: 120, loaded: false },
-    hunter_shoot:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter_shoot.png',  size: 120, loaded: false },
+    wolf:          { path: 'https://yiakfus.github.io/wood/asset/sprites/wolf.png',          size: 90, loaded: false },
+    wolf_run:      { path: 'https://yiakfus.github.io/wood/asset/sprites/wolf_run.png',      size: 90, loaded: false },
+    hunter:        { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter.png',        size: 60, loaded: false },
+    hunter_shoot:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter_shoot.png',  size: 60, loaded: false },
     campfire:      { path: 'https://yiakfus.github.io/wood/asset/sprites/campfire.png',      size: 72, loaded: false },
     tree:          { path: 'https://yiakfus.github.io/wood/asset/sprites/tree.png',          size: 200, loaded: false },
     rock:          { path: 'https://yiakfus.github.io/wood/asset/sprites/rock2.png',         size: 56, loaded: false },
@@ -268,12 +333,10 @@ const hedgehog = { x: 1200, y: 980, radius: 12, hp: 3, angle: Math.PI / 2 };
 const hunter   = { x: 1200, y: 800, radius: 18, hp: 3, target: null, angle: Math.PI / 2, turnDelay: 0 };
 const campfire = { x: 1200, y: 865, radius: 26 };
 
-// ★ Состояние анимации ежа
 let hedgehogDir = 0;
 let hedgehogFrame = 0;
 let hedgehogAnimTime = 0;
 
-// ★ Состояние анимации охотника
 let hunterDir = 0;
 let hunterFrame = 0;
 let hunterAnimTime = 0;
@@ -286,7 +349,8 @@ const traps   = [
     { x: 0, y: 0, r: 45, active: true }
 ];
 
-let gameState = 'menu';
+// ★ стартовое состояние — intro
+let gameState = 'intro';
 let wolves = [];
 let bullets = [];
 let fireParticles = [];
@@ -500,7 +564,6 @@ function drawHeart(cx, cy, size, fill, outline, alpha = 1) {
     ctx.restore();
 }
 
-// ★ Рисует ежа
 function drawHedgehog() {
     drawShadow(hedgehog.x, hedgehog.y + 8, 16);
     ctx.globalAlpha = isHedgehogHidden() ? 0.5 : 1;
@@ -520,7 +583,6 @@ function drawHedgehog() {
     ctx.globalAlpha = 1;
 }
 
-// ★ Рисует кадр волка
 function drawWolfFrame(w, x, y) {
     const run = SPRITES.wolf_run;
     if (run.loaded) {
@@ -534,7 +596,6 @@ function drawWolfFrame(w, x, y) {
         drawRotatedSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
     }
 }
-
 function drawDarkWolfFrame(w, x, y) {
     const run = SPRITES.wolf_run;
     if (run.darkImg) {
@@ -548,8 +609,6 @@ function drawDarkWolfFrame(w, x, y) {
         drawRotatedDarkSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
     }
 }
-
-// ★ Рисует кадр охотника
 function drawHunterFrame(x, y) {
     const s = SPRITES.hunter_shoot;
     if (s.loaded) {
@@ -775,6 +834,12 @@ function resumeGame() {
 }
 pauseBtn.addEventListener('click', pauseGame);
 
+// ★ Заставка: СТАРТ → меню выбора сложности
+introStartBtn.addEventListener('click', () => {
+    introOverlay.style.display = 'none';
+    showMenu();
+});
+
 diffButtons.addEventListener('click', e => {
     const btn = e.target.closest('button[data-diff]');
     if (!btn) return;
@@ -802,6 +867,7 @@ function startGame(diffKey) {
     if (!grassCanvas || grassCanvas.width !== WORLD_W) buildGrassCanvas();
     gameState = 'playing';
     hideMenu();
+    introOverlay.style.display = 'none';
     clearDynamicButtons();
     diffLabelEl.textContent = D.label;
     const vw = viewW(), vh = viewH();
@@ -1179,7 +1245,6 @@ function updateWolves(dt) {
         });
     });
 
-    // ★ Обновление анимации волков
     wolves.forEach(wolf => {
         if (wolf.state === 'dying') return;
         if (wolf.state === 'search') {
@@ -1332,14 +1397,11 @@ function updateHunter(dt) {
             if (block) sparks.push({ x: block.x, y: block.y, ttl: 0.5, maxTtl: 0.5 });
             else fireBullet(hunter.target);
             ammo = 0; reloadTimer = RELOAD_TIME;
-            // ★ Запуск анимации выстрела
             hunterShooting = true;
             hunterFrame = 0;
             hunterAnimTime = 0;
         }
     }
-
-    // ★ Обновление направления и кадров охотника
     hunterDir = angleToDir(hunter.angle);
     if (hunterShooting) {
         hunterAnimTime += dt;
@@ -1422,7 +1484,6 @@ function drawWolf(w) {
 function drawHunter() {
     drawShadow(hunter.x, hunter.y + 12, 22);
     drawHunterFrame(hunter.x, hunter.y);
-    // Ствол убран — предполагается, что ружьё нарисовано в спрайте hunter_shoot.png
     if (hunter.target && !hunter.target.dead && hunter.target.state !== 'dying') {
         const canFire = ammo > 0;
         const block = getLOSBlock(hunter, hunter.target);
@@ -1681,10 +1742,52 @@ function draw() {
     } else breakStatus.style.display = 'none';
 }
 
+// ★ Рисование кадра заставки (cover — заполняет весь canvas)
+function drawIntroFrame() {
+    ctx.fillStyle = '#050a07';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (introFrames.length === 0) return;
+
+    const img = introFrames[introCurrentFrame];
+    if (!img.complete || !img.naturalWidth) {
+        // Пока первый кадр не загрузился — «Загрузка...»
+        ctx.fillStyle = '#a3b18a';
+        ctx.font = '20px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Загрузка...', canvas.width / 2, canvas.height / 2);
+        return;
+    }
+
+    const cw = canvas.width, ch = canvas.height;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const scale = Math.max(cw / iw, ch / ih);
+    const w = iw * scale, h = ih * scale;
+    const x = (cw - w) / 2, y = (ch - h) / 2;
+    ctx.drawImage(img, x, y, w, h);
+}
+
 function gameLoop(t) {
     const dt = Math.min(0.05, (t - lastTime) / 1000);
     lastTime = t;
     if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt);
+
+    // ★ Заставка
+    if (gameState === 'intro') {
+        introAccum += dt;
+        const frameDur = 1 / INTRO_FPS;
+        while (introAccum >= frameDur) {
+            introAccum -= frameDur;
+            const next = (introCurrentFrame + 1) % INTRO_FRAME_COUNT;
+            if (introFrames[next] && introFrames[next].complete && introFrames[next].naturalWidth) {
+                introCurrentFrame = next;
+            }
+        }
+        drawIntroFrame();
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+
     if (gameState === 'playing') {
         updateZoom(dt);
         updateHedgehog(dt);
