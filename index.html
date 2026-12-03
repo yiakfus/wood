@@ -1744,14 +1744,11 @@ function draw() {
 
 // ★ Рисование кадра заставки (cover — заполняет весь canvas)
 function drawIntroFrame() {
-    // Чёрный фон на весь canvas
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (introFrames.length === 0) return;
-
     const img = introFrames[introCurrentFrame];
-    if (!img.complete || !img.naturalWidth) {
+    if (!img || !img.complete || !img.naturalWidth) {
         ctx.fillStyle = '#a3b18a';
         ctx.font = '20px monospace';
         ctx.textAlign = 'center';
@@ -1759,30 +1756,22 @@ function drawIntroFrame() {
         return;
     }
 
-    // Окошко: 70% ширины и 55% высоты экрана, по центру
     const boxW = canvas.width  * 0.70;
     const boxH = canvas.height * 0.55;
     const boxX = (canvas.width  - boxW) / 2;
     const boxY = (canvas.height - boxH) / 2;
 
-    // Тень/подложка окна (по желанию — можно убрать)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-    ctx.fillRect(boxX - 4, boxY - 4, boxW + 8, boxH + 8);
-
-    // Вписать кадр внутрь окна с сохранением пропорций (contain)
     const iw = img.naturalWidth, ih = img.naturalHeight;
-    const scale = Math.min(boxW / iw, boxH / ih);
-    const w = iw * scale, h = ih * scale;
+    const sc = Math.min(boxW / iw, boxH / ih);
+    const w = iw * sc, h = ih * sc;
     const x = boxX + (boxW - w) / 2;
     const y = boxY + (boxH - h) / 2;
-    ctx.drawImage(img, x, y, w, h);
 
-    // Тонкая рамка вокруг окна
-    ctx.strokeStyle = 'rgba(139, 90, 43, 0.6)';   // цвет #8b5a2b
+    ctx.drawImage(img, x, y, w, h);
+    ctx.strokeStyle = 'rgba(139, 90, 43, 0.6)';
     ctx.lineWidth = 2;
     ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
 }
-    }
 
     const cw = canvas.width, ch = canvas.height;
     const iw = img.naturalWidth, ih = img.naturalHeight;
