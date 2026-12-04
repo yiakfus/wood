@@ -16,6 +16,7 @@ html, body {
 }
 canvas { display: block; background: #050a07; touch-action: none; }
 #hud {
+    display: none;   /* ★ скрыт при заставке */
     position: fixed;
     top: calc(8px + env(safe-area-inset-top, 0px));
     left: calc(8px + env(safe-area-inset-left, 0px));
@@ -98,6 +99,14 @@ canvas { display: block; background: #050a07; touch-action: none; }
 #intro-overlay .intro-btn:active { background: #4a6a50; }
 #intro-overlay #intro-start { background: #2d4a32; border-color: #6fae7b; }
 #intro-overlay #intro-start:active { background: #3d5f42; }
+#intro-audio-hint {
+    color: #8a9a7a;
+    font-size: clamp(11px, 2.8vw, 12px);
+    margin-bottom: 8px;
+    opacity: 0.85;
+    transition: opacity 0.3s;
+}
+#intro-audio-hint.hidden { opacity: 0; }
 </style>
 </head>
 <body>
@@ -113,6 +122,7 @@ canvas { display: block; background: #050a07; touch-action: none; }
 </div>
 
 <div id="intro-overlay">
+    <div id="intro-audio-hint">🎵 Коснитесь экрана для звука</div>
     <button id="intro-start" class="intro-btn">СТАРТ</button>
     <a id="intro-site" class="intro-btn" href="https://двробинзон.рф" target="_blank" rel="noopener noreferrer">ПЕРЕЙТИ НА САЙТ</a>
 </div>
@@ -141,10 +151,12 @@ const difficultyEl = document.getElementById('difficulty');
 const diffLabelEl = document.getElementById('diffLabel');
 const diffButtons = document.getElementById('diff-buttons');
 const diffNote = document.getElementById('diff-note');
+const hud = document.getElementById('hud');
 
 // ★ Заставка
 const introOverlay = document.getElementById('intro-overlay');
 const introStartBtn = document.getElementById('intro-start');
+const introAudioHint = document.getElementById('intro-audio-hint');
 
 const WORLD_W = 2400;
 const WORLD_H = 1600;
@@ -209,9 +221,9 @@ const HUNTER_SHOOT_FPS = 12;
 
 // ★ Заставка
 const INTRO_FRAME_COUNT = 22;
-const INTRO_FPS = 5.5;                        // 22 кадра за 4 сек
+const INTRO_FPS = 5.5;
 const INTRO_PATH = 'https://yiakfus.github.io/wood/asset/';
-const INTRO_PREFIX = 'intro_';                // файлы intro_01.jpg ... intro_22.jpg
+const INTRO_PREFIX = 'intro_';
 const INTRO_EXT = '.jpg';
 
 const introFrames = [];
@@ -226,6 +238,119 @@ for (let i = 1; i <= INTRO_FRAME_COUNT; i++) {
     img.onerror = () => { console.error('✗ intro fail', img.src); };
     introFrames.push(img);
 }
+
+// ============================================================
+// ★ АУДИО (Web Audio API)
+// ============================================================
+const AUDIO_BASE = 'https://yiakfus.github.io/wood/asset/sounds/';
+const AUDIO_FILES = {
+    shot:          AUDIO_BASE + 'shot.mp3',
+    reload:        AUDIO_BASE + 'reload.mp3',
+    wolf_growl:    AUDIO_BASE + 'wolf_growl.mp3',
+    wolf_bite:     AUDIO_BASE + 'wolf_bite.mp3',
+    wolf_houl:     AUDIO_BASE + 'wolf_houl.mp3',
+    hedgehog_hurt: AUDIO_BASE + 'hedgehog_hurt.mp3',
+    hunter_hurt:   AUDIO_BASE + 'hunter_hurt.mp3',
+    trap_fall:     AUDIO_BASE + 'trap_fall.mp3',
+    heart_pickup:  AUDIO_BASE + 'heart_pickup.mp3',
+    break_start:   AUDIO_BASE + 'break_start.mp3',
+    win:           AUDIO_BASE + 'win.mp3',
+    lose:          AUDIO_BASE + 'lose.mp3',
+    ambient:       AUDIO_BASE + 'ambient.mp3'
+};
+
+let audioCtx = null;
+let audioBuffers = {};
+let audioUnlocked = false;
+let audioLoading = false;
+let ambientSource = null;
+let lastGrowlTime = 0;
+
+const SFX_VOLUME = 0.6;
+const AMBIENT_VOLUME = 0.25;
+
+async function loadAudioBuffers() {
+    if (!audioCtx) return;
+    audioLoading = true;
+    const entries = Object.entries(AUDIO_FILES);
+    const results = await Promise.all(entries.map(async ([key, url]) => {
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const arr = await res.arrayBuffer();
+            const buf = await audioCtx.decodeAudioData(arr);
+            return [key, buf];
+        } catch (e) {
+            console.error('✗ audio', key, e);
+            return [key, null];
+        }
+    }));
+    results.forEach(([k, b]) => { if (b) audioBuffers[k] = b; });
+    audioLoading = false;
+    console.log('✓ audio loaded:', Object.keys(audioBuffers).length, '/', entries.length);
+    startAmbient();
+}
+
+function unlockAudioAndLoad() {
+    if (audioUnlocked) return;
+    try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        audioUnlocked = true;
+        introAudioHint.classList.add('hidden');
+        loadAudioBuffers();
+    } catch (e) {
+        console.error('AudioContext fail:', e);
+    }
+}
+
+// ★ Разблокировка на первом касании в любом месте экрана
+document.addEventListener('pointerdown', () => {
+    if (!audioUnlocked) unlockAudioAndLoad();
+}, { passive: true });
+
+function playSfx(key, volume = SFX_VOLUME) {
+    if (!audioCtx || !audioBuffers[key]) return;
+    try {
+        const src = audioCtx.createBufferSource();
+        const gain = audioCtx.createGain();
+        src.buffer = audioBuffers[key];
+        gain.gain.value = volume;
+        src.connect(gain).connect(audioCtx.destination);
+        src.start(0);
+    } catch (e) { /* ignore */ }
+}
+
+function startAmbient() {
+    if (!audioCtx || !audioBuffers.ambient || ambientSource) return;
+    try {
+        const src = audioCtx.createBufferSource();
+        const gain = audioCtx.createGain();
+        src.buffer = audioBuffers.ambient;
+        src.loop = true;
+        gain.gain.value = AMBIENT_VOLUME;
+        src.connect(gain).connect(audioCtx.destination);
+        src.start(0);
+        ambientSource = src;
+        console.log('✓ ambient started');
+    } catch (e) { /* ignore */ }
+}
+
+function stopAmbient() {
+    if (ambientSource) {
+        try { ambientSource.stop(); } catch(e){}
+        ambientSource = null;
+    }
+}
+
+function tryPlayGrowl() {
+    const now = performance.now() / 1000;
+    if (now - lastGrowlTime > 1.0) {
+        lastGrowlTime = now;
+        playSfx('wolf_growl', 0.5);
+    }
+}
+// ============================================================
 
 const DIFFICULTIES = {
     easy: {
@@ -349,7 +474,6 @@ const traps   = [
     { x: 0, y: 0, r: 45, active: true }
 ];
 
-// ★ стартовое состояние — intro
 let gameState = 'intro';
 let wolves = [];
 let bullets = [];
@@ -750,6 +874,7 @@ function clearDynamicButtons() {
 }
 function showMenu() {
     gameState = 'menu';
+    hud.style.display = 'block';   // ★ показать HUD
     ovTitle.textContent = 'Ночная тайга';
     ovText.textContent = 'Ёж бежит за пальцем или курсором. Волки осторожны: держатся на расстоянии выстрела и ждут момента, чтобы напасть со спины. Заманивай их в ямы. Ёж — приманка: если волк заметил ежа, он забывает об охотнике. Убей 25 волков, чтобы победить.';
     diffNote.style.display = 'block';
@@ -764,6 +889,7 @@ function hideMenu() {
 }
 function showWinOverlay() {
     gameState = 'won';
+    playSfx('win');
     const rec = getRecord();
     const isNew = kills > rec;
     if (isNew) setRecord(kills);
@@ -786,6 +912,7 @@ function showWinOverlay() {
 }
 function endGame() {
     gameState = 'over';
+    playSfx('lose');
     setRecord(kills);
     const rec = getRecord();
     const isNew = kills >= rec && kills > 0;
@@ -868,6 +995,7 @@ function startGame(diffKey) {
     gameState = 'playing';
     hideMenu();
     introOverlay.style.display = 'none';
+    hud.style.display = 'block';   // ★ на всякий случай
     clearDynamicButtons();
     diffLabelEl.textContent = D.label;
     const vw = viewW(), vh = viewH();
@@ -985,6 +1113,7 @@ function killWolf(wolf, byTrap = false) {
 }
 
 function wolfBiteAndFlee(wolf) {
+    playSfx('wolf_bite');
     wolf.state = 'flee';
     wolf.targetingHedgehog = false;
     wolf.postBite = true;
@@ -1005,6 +1134,7 @@ function registerKill() {
         killsSinceBreak++;
         if (killsSinceBreak >= getBreakKills()) {
             breakTimer = BREAK_DURATION; killsSinceBreak = 0; spawnTimer = 0; breakCount++;
+            playSfx('break_start');
             wolves.forEach(w => {
                 if (w.state !== 'dying') { w.state = 'flee'; w.targetingHedgehog = false; }
             });
@@ -1114,11 +1244,13 @@ function updateWolves(dt) {
 
         if (dH < wolf.radius + hedgehog.radius && !hidden) {
             hedgehog.hp -= 1; damageFlash = 0.4;
+            playSfx('hedgehog_hurt');
             wolfBiteAndFlee(wolf);
             return;
         }
         if (dHunt < wolf.radius + hunter.radius) {
             hunter.hp -= 1; damageFlash = 0.4;
+            playSfx('hunter_hurt');
             wolfBiteAndFlee(wolf);
             return;
         }
@@ -1140,7 +1272,11 @@ function updateWolves(dt) {
             }
             resolveObstacles(wolf);
             traps.forEach(trap => {
-                if (trap.active && dist(wolf, trap) < trap.r) { trap.active = false; killWolf(wolf, true); }
+                if (trap.active && dist(wolf, trap) < trap.r) {
+                    trap.active = false;
+                    playSfx('trap_fall');
+                    killWolf(wolf, true);
+                }
             });
             return;
         }
@@ -1170,6 +1306,7 @@ function updateWolves(dt) {
             return;
         }
         if (isBehind && dHunt < STRIKE) {
+            if (wolf.state !== 'strike') tryPlayGrowl();
             wolf.state = 'strike';
             const dx = hunter.x - wolf.x, dy = hunter.y - wolf.y;
             const dd = Math.hypot(dx, dy);
@@ -1241,7 +1378,11 @@ function updateWolves(dt) {
         if (!isBehind) wolf.patienceT += dt; else wolf.patienceT = 0;
         if (wolf.patienceT > PATIENCE) { wolf.state = 'commit'; wolf.patienceT = 0; }
         traps.forEach(trap => {
-            if (trap.active && dist(wolf, trap) < trap.r) { trap.active = false; killWolf(wolf, true); }
+            if (trap.active && dist(wolf, trap) < trap.r) {
+                trap.active = false;
+                playSfx('trap_fall');
+                killWolf(wolf, true);
+            }
         });
     });
 
@@ -1274,8 +1415,8 @@ function updateHearts(dt) {
     for (const h of hearts) {
         if (h.life <= 0) continue;
         if (dist(h, hedgehog) < HEART_PICKUP_R + hedgehog.radius) {
-            if (h.type === 'hedgehog' && hedgehog.hp < 3) { hedgehog.hp = Math.min(3, hedgehog.hp + 1); h.life = -1; }
-            else if (h.type === 'hunter' && hunter.hp < 3) { hunter.hp = Math.min(3, hunter.hp + 1); h.life = -1; }
+            if (h.type === 'hedgehog' && hedgehog.hp < 3) { hedgehog.hp = Math.min(3, hedgehog.hp + 1); h.life = -1; playSfx('heart_pickup', 0.5); }
+            else if (h.type === 'hunter' && hunter.hp < 3) { hunter.hp = Math.min(3, hunter.hp + 1); h.life = -1; playSfx('heart_pickup', 0.5); }
         }
     }
     hearts = hearts.filter(h => h.life > 0);
@@ -1292,6 +1433,7 @@ function updateDeathFx(dt) {
 }
 
 function fireBullet(target) {
+    playSfx('shot');
     const dx = target.x - hunter.x, dy = target.y - hunter.y;
     const d = Math.hypot(dx, dy) || 1;
     const nx = dx / d, ny = dy / d;
@@ -1397,6 +1539,7 @@ function updateHunter(dt) {
             if (block) sparks.push({ x: block.x, y: block.y, ttl: 0.5, maxTtl: 0.5 });
             else fireBullet(hunter.target);
             ammo = 0; reloadTimer = RELOAD_TIME;
+            playSfx('reload', 0.4);
             hunterShooting = true;
             hunterFrame = 0;
             hunterAnimTime = 0;
@@ -1742,7 +1885,6 @@ function draw() {
     } else breakStatus.style.display = 'none';
 }
 
-// ★ Рисование кадра заставки (cover — заполняет весь canvas)
 function drawIntroFrame() {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1778,7 +1920,6 @@ function gameLoop(t) {
     lastTime = t;
     if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt);
 
-    // ★ Заставка
     if (gameState === 'intro') {
         introAccum += dt;
         const frameDur = 1 / INTRO_FPS;
@@ -1814,6 +1955,7 @@ function gameLoop(t) {
                 const perWave = getWolvesPerWave();
                 for (let i = 0; i < perWave; i++) spawnWolf();
                 spawnTimer = 0;
+                playSfx('wolf_houl', 0.6);   // ★ вой при новой волне
             }
         }
         if (hedgehog.hp <= 0 || hunter.hp <= 0) endGame();
