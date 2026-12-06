@@ -189,6 +189,15 @@ const WOLF_RETREAT_MIN  = 150;
 const HUNTER_TARGET_CONE = 70 * Math.PI / 180;
 const WOLF_POST_BITE_WAIT = 5;
 
+// ★ Радиус рычания от костра
+const WOLF_GROWL_RADIUS = 380;
+const WOLF_GROWL_COOLDOWN = 3.0;
+
+// ★ Голос охотника
+const HUNTER_VOICE_INTERVAL = 8;      // средний интервал 1–3
+const HUNTER_VOICE_04_COOLDOWN = 12;  // между «перезарядочными» фразами
+const HUNTER_VOICE_04_CHANCE = 0.40;  // шанс при выстреле
+
 const BULLET_SPEED = 900;
 const BULLET_LIFE  = 1.2;
 const FIRE_PARTICLES_PER_SEC = 18;
@@ -243,20 +252,24 @@ for (let i = 1; i <= INTRO_FRAME_COUNT; i++) {
 // ============================================================
 const AUDIO_BASE = 'https://yiakfus.github.io/wood/asset/sounds/';
 const AUDIO_FILES = {
-    shot:          AUDIO_BASE + 'shot.mp3',
-    reload:        AUDIO_BASE + 'reload.mp3',
-    wolf_growl:    AUDIO_BASE + 'wolf_growl.mp3',
-    wolf_bite:     AUDIO_BASE + 'wolf_bite.mp3',
-    wolf_houl:     AUDIO_BASE + 'wolf_houl.mp3',
-    hedgehog_hurt: AUDIO_BASE + 'hedgehog_hurt.mp3',
-    hunter_hurt:   AUDIO_BASE + 'hunter_hurt.mp3',
-    trap:          AUDIO_BASE + 'trap.mp3',
-    heart_pickup:  AUDIO_BASE + 'heart_pickup.mp3',
-    break_start:   AUDIO_BASE + 'break_start.mp3',
-    win:           AUDIO_BASE + 'win.mp3',
-    lose:          AUDIO_BASE + 'lose.mp3',
-    ambient:       AUDIO_BASE + 'ambient.mp3',
-    click:         AUDIO_BASE + 'click.mp3'
+    shot:             AUDIO_BASE + 'shot.mp3',
+    reload:           AUDIO_BASE + 'reload.mp3',
+    wolf_growl:       AUDIO_BASE + 'wolf_growl.mp3',
+    wolf_bite:        AUDIO_BASE + 'wolf_bite.mp3',
+    wolf_houl:        AUDIO_BASE + 'wolf_houl.mp3',
+    hedgehog_hurt:    AUDIO_BASE + 'hedgehog_hurt.mp3',
+    hunter_hurt:      AUDIO_BASE + 'hunter_hurt.mp3',
+    trap:             AUDIO_BASE + 'trap.mp3',
+    heart_pickup:     AUDIO_BASE + 'heart_pickup.mp3',
+    break_start:      AUDIO_BASE + 'break_start.mp3',
+    win:              AUDIO_BASE + 'win.mp3',
+    lose:             AUDIO_BASE + 'lose.mp3',
+    ambient:          AUDIO_BASE + 'ambient.mp3',
+    click:            AUDIO_BASE + 'click.mp3',
+    hunter_voice_01:  AUDIO_BASE + 'hunter_voice_01.mp3',
+    hunter_voice_02:  AUDIO_BASE + 'hunter_voice_02.mp3',
+    hunter_voice_03:  AUDIO_BASE + 'hunter_voice_03.mp3',
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_04.mp3'
 };
 
 let audioCtx = null;
@@ -268,10 +281,14 @@ let lastGrowlTime = 0;
 let audioMuted = false;
 let masterGain = null;
 let lastProximityGrowlTime = 0;
+let lastHunterVoiceTime = 0;
+let lastHunterVoice04Time = 0;
+let hunterVoiceTimer = 0;
 
 const SFX_VOLUME = 0.6;
 const AMBIENT_VOLUME = 0.25;
 const CLICK_VOLUME = 0.5;
+const HUNTER_VOICE_VOLUME = 0.7;
 
 async function loadAudioBuffers() {
     if (!audioCtx) return;
@@ -358,7 +375,28 @@ function tryPlayGrowl() {
     }
 }
 
-// ★ Клик по любой кнопке в меню
+// ★ Случайная фраза охотника 1–3
+function tryHunterVoice() {
+    const now = performance.now() / 1000;
+    if (now - lastHunterVoiceTime < HUNTER_VOICE_INTERVAL * 0.7) return;
+    const n = 1 + Math.floor(Math.random() * 3);
+    const key = 'hunter_voice_0' + n;
+    if (!audioBuffers[key]) return;
+    lastHunterVoiceTime = now;
+    playSfx(key, HUNTER_VOICE_VOLUME);
+}
+
+// ★ Фраза охотника при перезарядке (04) — иногда
+function tryHunterVoice04() {
+    const now = performance.now() / 1000;
+    if (now - lastHunterVoice04Time < HUNTER_VOICE_04_COOLDOWN) return;
+    if (Math.random() > HUNTER_VOICE_04_CHANCE) return;
+    if (!audioBuffers.hunter_voice_04) return;
+    lastHunterVoice04Time = now;
+    lastHunterVoiceTime = now;
+    playSfx('hunter_voice_04', HUNTER_VOICE_VOLUME);
+}
+
 document.addEventListener('click', e => {
     if (e.target.closest('button, .intro-btn')) {
         playSfx('click', CLICK_VOLUME);
@@ -404,8 +442,8 @@ const SPRITES = {
     hedgehog_run:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hedgehog_run.png',  size: 46, loaded: false },
     wolf:          { path: 'https://yiakfus.github.io/wood/asset/sprites/wolf.png',          size: 90, loaded: false },
     wolf_run:      { path: 'https://yiakfus.github.io/wood/asset/sprites/wolf_run.png',      size: 90, loaded: false },
-    hunter:        { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter.png',        size: 110, loaded: false },
-    hunter_shoot:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter_shoot.png',  size: 110, loaded: false },
+    hunter:        { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter.png',        size: 60, loaded: false },
+    hunter_shoot:  { path: 'https://yiakfus.github.io/wood/asset/sprites/hunter_shoot.png',  size: 60, loaded: false },
     campfire:      { path: 'https://yiakfus.github.io/wood/asset/sprites/campfire.png',      size: 72, loaded: false },
     tree:          { path: 'https://yiakfus.github.io/wood/asset/sprites/tree.png',          size: 200, loaded: false },
     rock:          { path: 'https://yiakfus.github.io/wood/asset/sprites/rock2.png',         size: 56, loaded: false },
@@ -1009,6 +1047,10 @@ function startGame(diffKey) {
     kills = 0; killsSinceReload = 0; killsSinceBreak = 0; breakTimer = 0;
     breakCount = 0; hedgehogWasHidden = false; mouseScreen = null;
     winShown = false;
+    hunterVoiceTimer = 0;
+    lastHunterVoiceTime = 0;
+    lastHunterVoice04Time = 0;
+    lastProximityGrowlTime = 0;
     generateWorld();
     traps.forEach(t => { t.active = true; });
     if (!grassCanvas || grassCanvas.width !== WORLD_W) buildGrassCanvas();
@@ -1423,17 +1465,15 @@ function updateWolves(dt) {
         wolf.dir = angleToDir(wolf.angle);
     });
 
+    // ★ Рычание волков по радиусу от костра
     const nowSec = performance.now() / 1000;
-    if (nowSec - lastProximityGrowlTime > 2.5) {
-        let anyClose = false;
+    if (nowSec - lastProximityGrowlTime > WOLF_GROWL_COOLDOWN) {
+        let anyInRadius = false;
         for (const w of wolves) {
-            if (w.state === 'dying' || w.state === 'flee' || w.state === 'search') continue;
-            if (w.state === 'strike' || w.state === 'commit') continue;
-            const dH = dist(w, hedgehog);
-            const dHunt = dist(w, hunter);
-            if (dH < 220 || dHunt < 240) { anyClose = true; break; }
+            if (w.state === 'dying' || w.state === 'flee') continue;
+            if (dist(w, campfire) < WOLF_GROWL_RADIUS) { anyInRadius = true; break; }
         }
-        if (anyClose) {
+        if (anyInRadius) {
             lastProximityGrowlTime = nowSec;
             playSfx('wolf_growl', 0.35);
         }
@@ -1586,6 +1626,8 @@ function updateHunter(dt) {
             hunterShooting = true;
             hunterFrame = 0;
             hunterAnimTime = 0;
+            // ★ Фраза охотника при перезарядке (04) — иногда
+            tryHunterVoice04();
         }
     }
     hunterDir = angleToDir(hunter.angle);
@@ -1989,6 +2031,19 @@ function gameLoop(t) {
         updateHearts(dt);
         updateDeathFx(dt);
         updateSparks(dt);
+
+        // ★ Голос охотника 1–3 — во время боя, раз в ~8 сек
+        hunterVoiceTimer += dt;
+        if (hunterVoiceTimer > HUNTER_VOICE_INTERVAL) {
+            hunterVoiceTimer = 0;
+            let hasThreat = false;
+            for (const w of wolves) {
+                if (w.state === 'dying' || w.state === 'flee') continue;
+                if (dist(w, hunter) < 500) { hasThreat = true; break; }
+            }
+            if (hasThreat) tryHunterVoice();
+        }
+
         if (breakTimer > 0) {
             const prev = breakTimer;
             breakTimer -= dt;
