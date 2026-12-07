@@ -190,7 +190,8 @@ const WOLF_GROWL_RADIUS = 380;
 const WOLF_GROWL_COOLDOWN = 3.0;
 
 const HUNTER_VOICE_COUNT = 11;
-const VOICE_PAUSE_BETWEEN = 0.4;
+const HUNTER_VOICE_RELOAD_CHANCE = 0.30;
+const VOICE_PAUSE_BETWEEN = 1.2;
 
 const BULLET_SPEED = 900;
 const BULLET_LIFE  = 1.2;
@@ -405,7 +406,8 @@ function enqueueVoiceReloadAndPhrases() {
     const now = audioCtx.currentTime;
     let cursor = Math.max(now, voiceEndTime);
 
-    if (audioBuffers.hunter_voice_reload) {
+    // Reload-фраза — с шансом 30%
+    if (Math.random() < HUNTER_VOICE_RELOAD_CHANCE && audioBuffers.hunter_voice_reload) {
         const dur = audioBuffers.hunter_voice_reload.duration;
         playSfx('hunter_voice_reload', HUNTER_VOICE_VOLUME, cursor - now);
         cursor += dur + VOICE_PAUSE_BETWEEN;
