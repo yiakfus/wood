@@ -1993,6 +1993,58 @@ function drawIntroFrame() {
         return;
     }
 
+    const logoReady = introLogo.complete && introLogo.naturalWidth;
+
+    // Соотношения сторон (высота / ширина)
+    const aspectLogo  = logoReady ? introLogo.naturalHeight / introLogo.naturalWidth : 0;
+    const aspectFrame = img.naturalHeight / img.naturalWidth;
+    const totalAspect = aspectLogo + aspectFrame;
+
+    // Отступы: сверху немного, снизу — под кнопки СТАРТ / ПЕРЕЙТИ НА САЙТ
+    const topPad    = canvas.height * 0.04;
+    const bottomPad = canvas.height * 0.32;
+    const availH    = canvas.height - topPad - bottomPad;
+    const maxW      = canvas.width  * 0.85;
+
+    // Ширина блока: вписываем в доступную высоту и ограничиваем шириной экрана.
+    // Нижняя граница — чтобы на очень маленьких экранах блок не был крошечным.
+    let W = Math.min(maxW, availH / totalAspect);
+    W = Math.max(W, Math.min(canvas.width * 0.5, 260));
+
+    const logoH  = logoReady ? W * aspectLogo : 0;
+    const frameH = W * aspectFrame;
+    const totalH = logoH + frameH;
+
+    const x = (canvas.width - W) / 2;
+    const y = topPad + Math.max(0, (availH - totalH) / 2);
+
+    // Мягкое свечение за всем блоком — чтобы композиция смотрелась единой
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 190, 90, 0.18)';
+    ctx.shadowBlur  = Math.round(canvas.width * 0.03);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x - 2, y - 2, W + 4, totalH + 4);
+    ctx.restore();
+
+    // Логотип
+    if (logoReady) {
+        ctx.drawImage(introLogo, x, y, W, logoH);
+    }
+
+    // Окно с кадрами — вплотную под логотипом
+    ctx.drawImage(img, x, y + logoH, W, frameH);
+
+    // Тонкая рамка только по бокам и низу — стык остаётся чистым
+    ctx.strokeStyle = 'rgba(139, 90, 43, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x,         y + logoH);
+    ctx.lineTo(x,         y + totalH);
+    ctx.lineTo(x + W,     y + totalH);
+    ctx.lineTo(x + W,     y + logoH);
+    ctx.stroke();
+}
+
     // ★ Пропорции: окно заставки + логотип сверху
     const boxW = canvas.width  * 0.65;
     const boxH = canvas.height * 0.42;
