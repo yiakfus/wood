@@ -64,7 +64,6 @@ canvas { display: block; background: #050a07; touch-action: none; }
 #diff-buttons .normal:active { background: #5f5f3d; }
 #diff-buttons .hard:active { background: #5f3d3d; }
 #diff-note { color: #8a9a7a; font-size: clamp(11px, 2.8vw, 12px); margin-bottom: 16px; }
-
 #intro-overlay {
     position: fixed; inset: 0;
     display: flex; flex-direction: column;
@@ -153,7 +152,6 @@ const diffLabelEl = document.getElementById('diffLabel');
 const diffButtons = document.getElementById('diff-buttons');
 const diffNote = document.getElementById('diff-note');
 const hud = document.getElementById('hud');
-
 const introOverlay = document.getElementById('intro-overlay');
 const introStartBtn = document.getElementById('intro-start');
 const introAudioHint = document.getElementById('intro-audio-hint');
@@ -188,15 +186,12 @@ const WOLF_COMMIT_SPEED = 1.15;
 const WOLF_RETREAT_MIN  = 150;
 const HUNTER_TARGET_CONE = 70 * Math.PI / 180;
 const WOLF_POST_BITE_WAIT = 5;
-
 const WOLF_GROWL_RADIUS = 380;
 const WOLF_GROWL_COOLDOWN = 3.0;
-
 const HUNTER_VOICE_INTERVAL = 8;
 const HUNTER_VOICE_COUNT = 11;
 const HUNTER_VOICE_RELOAD_COOLDOWN = 12;
 const HUNTER_VOICE_RELOAD_CHANCE = 0.40;
-
 const BULLET_SPEED = 900;
 const BULLET_LIFE  = 1.2;
 const FIRE_PARTICLES_PER_SEC = 18;
@@ -209,24 +204,19 @@ const ROT_OFFSET_HEDGEHOG = -Math.PI / 2;
 const ROT_OFFSET_WOLF     = -Math.PI / 2;
 const ROT_OFFSET_HUNTER   = -Math.PI / 2;
 const WIN_KILLS = 25;
-
 const DEPTH_SCALE_MIN = 0.85;
 const DEPTH_SCALE_MAX = 1.15;
 const DEPTH_OFFSET_MAX = 20;
-
 const CLEARING_CX = 1200;
 const CLEARING_CY = 900;
 const CLEARING_RX = 280;
 const CLEARING_RY_RATIO = 1;
-
 const TREE_ALPHA_NEAR = 100;
 const TREE_ALPHA_FAR = 350;
 const TREE_ALPHA_MIN = 0.25;
-
 const HEDGEHOG_ANIM_FPS = 9;
 const WOLF_ANIM_FPS = 9;
 const HUNTER_SHOOT_FPS = 12;
-
 const INTRO_FRAME_COUNT = 22;
 const INTRO_FPS = 5.5;
 const INTRO_PATH = 'https://yiakfus.github.io/wood/asset/';
@@ -241,19 +231,19 @@ let introAccum = 0;
 for (let i = 1; i <= INTRO_FRAME_COUNT; i++) {
     const img = new Image();
     img.src = INTRO_PATH + INTRO_PREFIX + String(i).padStart(2, '0') + INTRO_EXT;
-    img.onload  = () => { introLoaded++; console.log('✓ intro', i); };
+    img.onload  = () => { introLoaded++; };
     img.onerror = () => { console.error('✗ intro fail', img.src); };
     introFrames.push(img);
 }
 
-// ★ Логотип над заставкой
+// ★ Логотип
 const introLogo = new Image();
 introLogo.src = INTRO_PATH + 'logo.png';
 introLogo.onload  = () => console.log('✓ logo');
 introLogo.onerror = () => console.error('✗ logo fail:', introLogo.src);
 
 // ============================================================
-// ★ АУДИО
+// АУДИО
 // ============================================================
 const AUDIO_BASE = 'https://yiakfus.github.io/wood/asset/sounds/';
 const AUDIO_FILES = {
@@ -288,7 +278,6 @@ const AUDIO_FILES = {
 let audioCtx = null;
 let audioBuffers = {};
 let audioUnlocked = false;
-let audioLoading = false;
 let ambientSource = null;
 let lastGrowlTime = 0;
 let audioMuted = false;
@@ -305,7 +294,6 @@ const HUNTER_VOICE_VOLUME = 0.7;
 
 async function loadAudioBuffers() {
     if (!audioCtx) return;
-    audioLoading = true;
     const entries = Object.entries(AUDIO_FILES);
     const results = await Promise.all(entries.map(async ([key, url]) => {
         try {
@@ -320,7 +308,6 @@ async function loadAudioBuffers() {
         }
     }));
     results.forEach(([k, b]) => { if (b) audioBuffers[k] = b; });
-    audioLoading = false;
     console.log('✓ audio loaded:', Object.keys(audioBuffers).length, '/', entries.length);
     startAmbient();
 }
@@ -355,7 +342,7 @@ function playSfx(key, volume = SFX_VOLUME, delay = 0) {
         src.connect(gain).connect(masterGain || audioCtx.destination);
         if (delay > 0) src.start(audioCtx.currentTime + delay);
         else src.start(0);
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
 }
 
 function startAmbient() {
@@ -369,8 +356,7 @@ function startAmbient() {
         src.connect(gain).connect(masterGain || audioCtx.destination);
         src.start(0);
         ambientSource = src;
-        console.log('✓ ambient started');
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
 }
 
 function stopAmbient() {
@@ -414,7 +400,6 @@ document.addEventListener('click', e => {
         playSfx('click', CLICK_VOLUME);
     }
 }, true);
-// ============================================================
 
 const DIFFICULTIES = {
     easy: {
@@ -468,8 +453,7 @@ function makeDarkVersion(key) {
     const s = SPRITES[key];
     if (!s.loaded) return;
     const c = document.createElement('canvas');
-    c.width = s.img.width;
-    c.height = s.img.height;
+    c.width = s.img.width; c.height = s.img.height;
     const cx = c.getContext('2d');
     cx.drawImage(s.img, 0, 0);
     cx.globalCompositeOperation = 'source-atop';
@@ -481,17 +465,11 @@ function makeDarkVersion(key) {
 function makeTreeVariants() {
     const s = SPRITES.tree;
     if (!s.loaded) return;
-    const tints = [
-        'rgba(0, 0, 0, 0)',
-        'rgba(90, 110, 20, 0.18)',
-        'rgba(20, 50, 95, 0.20)',
-        'rgba(0, 0, 0, 0.18)'
-    ];
+    const tints = ['rgba(0,0,0,0)','rgba(90,110,20,0.18)','rgba(20,50,95,0.20)','rgba(0,0,0,0.18)'];
     s.variants = [];
     for (const t of tints) {
         const c = document.createElement('canvas');
-        c.width = s.img.width;
-        c.height = s.img.height;
+        c.width = s.img.width; c.height = s.img.height;
         const cx = c.getContext('2d');
         cx.imageSmoothingEnabled = false;
         cx.drawImage(s.img, 0, 0);
@@ -501,19 +479,17 @@ function makeTreeVariants() {
         cx.globalCompositeOperation = 'source-over';
         s.variants.push(c);
     }
-    console.log('✓ tree variants:', s.variants.length);
 }
 
 for (const key in SPRITES) {
     const s = SPRITES[key];
     s.img = new Image();
-    s.img.onload  = () => {
+    s.img.onload = () => {
         s.loaded = true;
-        console.log('✓', key);
         if (key === 'wolf' || key === 'wolf_run') makeDarkVersion(key);
         if (key === 'tree') makeTreeVariants();
     };
-    s.img.onerror = () => { console.error('✗ не загрузился:', s.path); };
+    s.img.onerror = () => { console.error('✗ sprite', s.path); };
     s.img.src = s.path;
 }
 ctx.imageSmoothingEnabled = false;
@@ -522,18 +498,12 @@ const hedgehog = { x: 1200, y: 980, radius: 12, hp: 3, angle: Math.PI / 2 };
 const hunter   = { x: 1200, y: 800, radius: 18, hp: 3, target: null, angle: Math.PI / 2, turnDelay: 0 };
 const campfire = { x: 1200, y: 865, radius: 26 };
 
-let hedgehogDir = 0;
-let hedgehogFrame = 0;
-let hedgehogAnimTime = 0;
-
-let hunterDir = 0;
-let hunterFrame = 0;
-let hunterAnimTime = 0;
-let hunterShooting = false;
+let hedgehogDir = 0, hedgehogFrame = 0, hedgehogAnimTime = 0;
+let hunterDir = 0, hunterFrame = 0, hunterAnimTime = 0, hunterShooting = false;
 
 let obstacles = [];
 let bushes    = [];
-const traps   = [
+const traps = [
     { x: 0, y: 0, r: 45, active: true },
     { x: 0, y: 0, r: 45, active: true }
 ];
@@ -560,7 +530,6 @@ let mouseScreen = null;
 let lastTime = performance.now();
 let damageFlash = 0;
 let winShown = false;
-
 let grassCanvas = null;
 
 function buildGrassCanvas() {
@@ -577,23 +546,21 @@ function buildGrassCanvas() {
                 gctx.drawImage(s.img, x, y, ts, ts);
             }
         }
-        console.log('✓ grass canvas built');
     }
 }
 
 function getBreakKills() { return winShown ? BREAK_KILLS_AFTER_WIN : BREAK_KILLS_BASE; }
 function getWolvesPerWave() { return Math.min(D.wolvesPerWave + breakCount, D.maxWolvesPerWave); }
 function getSpawnInterval() { return Math.max(D.spawnInterval - breakCount * DIFFICULTY_SPAWN_STEP, MIN_SPAWN_INTERVAL); }
-function getWolfSpeed()     { return D.wolfSpeed + breakCount * DIFFICULTY_SPEED_STEP; }
+function getWolfSpeed() { return D.wolfSpeed + breakCount * DIFFICULTY_SPEED_STEP; }
 
 const fireflies = [];
 for (let i = 0; i < 45; i++) {
     fireflies.push({
-        x: Math.random() * WORLD_W,
-        y: Math.random() * WORLD_H,
+        x: Math.random() * WORLD_W, y: Math.random() * WORLD_H,
         phase: Math.random() * Math.PI * 2,
         speed: 0.3 + Math.random() * 0.7,
-        radius: 1.5 + Math.random() * 1.5,
+        radius: 1.5 + Math.random() * 1.5
     });
 }
 
@@ -636,8 +603,7 @@ function getRecord() {
     return v ? parseInt(v, 10) : 0;
 }
 function setRecord(v) {
-    const prev = getRecord();
-    if (v > prev) localStorage.setItem(D.recordKey, v);
+    if (v > getRecord()) localStorage.setItem(D.recordKey, v);
 }
 
 function depthScale(y) {
@@ -648,7 +614,6 @@ function depthOffsetY(y) {
     const k = clamp(y / WORLD_H, 0, 1);
     return (k - 0.5) * DEPTH_OFFSET_MAX * 2;
 }
-
 function insideClearing(x, y, margin = 0) {
     const rx = CLEARING_RX + margin;
     const ry = rx * CLEARING_RY_RATIO;
@@ -656,7 +621,6 @@ function insideClearing(x, y, margin = 0) {
     const ny = (y - CLEARING_CY) / ry;
     return (nx * nx + ny * ny) < 1;
 }
-
 function treeAlpha(o) {
     if (o.y <= hedgehog.y) return 1;
     const d = Math.hypot(o.x - hedgehog.x, o.y - hedgehog.y);
@@ -674,13 +638,7 @@ function drawSprite(key, x, y, sizeOverride) {
 }
 function drawTreeBottom(o, bottomY, width, alpha = 1) {
     const s = SPRITES.tree;
-    if (!s.loaded || !s.variants) {
-        ctx.beginPath();
-        ctx.arc(o.x, bottomY, width * 0.35, 0, Math.PI * 2);
-        ctx.fillStyle = '#444';
-        ctx.fill();
-        return;
-    }
+    if (!s.loaded || !s.variants) return;
     const img = s.variants[o.variantIndex || 0] || s.variants[0];
     const ratio = img.height / img.width;
     const h = width * ratio;
@@ -701,7 +659,7 @@ function drawRotatedSprite(key, x, y, angle, sizeOverride, alpha = 1) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
         ctx.drawImage(s.img, -size/2, -size/2, size, size); ctx.restore();
         if (alpha !== 1) ctx.globalAlpha = 1;
-    } else { ctx.beginPath(); ctx.arc(x, y, size * 0.35, 0, Math.PI * 2); ctx.fillStyle = '#444'; ctx.fill(); }
+    }
 }
 function drawRotatedDarkSprite(key, x, y, angle, sizeOverride, alpha = 1) {
     const s = SPRITES[key];
@@ -718,7 +676,6 @@ function drawShadow(x, y, radius, opacity = 0.4) {
     ctx.fillStyle = `rgba(0, 0, 0, ${opacity})`;
     ctx.fill();
 }
-
 function angleToDir(angle) {
     const a = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     if (a < Math.PI / 4 || a >= Math.PI * 7 / 4) return 1;
@@ -726,15 +683,14 @@ function angleToDir(angle) {
     if (a < Math.PI * 5 / 4) return 2;
     return 3;
 }
-
 function drawWolfEyes(w) {
     const eyeDist = 10, eyeSpread = 6;
     const perp = w.angle + Math.PI / 2;
     for (const sign of [1, -1]) {
         const ex = w.x + Math.cos(w.angle) * eyeDist + Math.cos(perp) * eyeSpread * sign;
         const ey = w.y + Math.sin(w.angle) * eyeDist + Math.sin(perp) * eyeSpread * sign;
-        ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 40, 20, 0.22)'; ctx.fill();
-        ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 60, 30, 0.5)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,40,20,0.22)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,60,30,0.5)'; ctx.fill();
         ctx.beginPath(); ctx.arc(ex, ey, 2.2, 0, Math.PI * 2); ctx.fillStyle = '#ff3322'; ctx.fill();
     }
 }
@@ -758,27 +714,22 @@ function drawHedgehog() {
     if (walk.loaded) {
         const fw = walk.img.width / 4;
         const fh = walk.img.height / 4;
-        const sx = hedgehogFrame * fw;
-        const sy = hedgehogDir * fh;
-        const size = SPRITES.hedgehog.size;
-        ctx.drawImage(walk.img, sx, sy, fw, fh,
-            hedgehog.x - size / 2, hedgehog.y - size / 2, size, size);
+        ctx.drawImage(walk.img, hedgehogFrame * fw, hedgehogDir * fh, fw, fh,
+            hedgehog.x - SPRITES.hedgehog.size/2, hedgehog.y - SPRITES.hedgehog.size/2,
+            SPRITES.hedgehog.size, SPRITES.hedgehog.size);
     } else {
-        drawRotatedSprite('hedgehog', hedgehog.x, hedgehog.y,
-            hedgehog.angle + ROT_OFFSET_HEDGEHOG, SPRITES.hedgehog.size);
+        drawRotatedSprite('hedgehog', hedgehog.x, hedgehog.y, hedgehog.angle + ROT_OFFSET_HEDGEHOG, SPRITES.hedgehog.size);
     }
     ctx.globalAlpha = 1;
 }
-
 function drawWolfFrame(w, x, y) {
     const run = SPRITES.wolf_run;
     if (run.loaded) {
         const fw = run.img.width / 4;
         const fh = run.img.height / 4;
-        const sx = (w.animFrame || 0) * fw;
-        const sy = (w.dir || 0) * fh;
         const size = SPRITES.wolf.size;
-        ctx.drawImage(run.img, sx, sy, fw, fh, x - size/2, y - size/2, size, size);
+        ctx.drawImage(run.img, (w.animFrame || 0) * fw, (w.dir || 0) * fh, fw, fh,
+            x - size/2, y - size/2, size, size);
     } else {
         drawRotatedSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
     }
@@ -788,10 +739,9 @@ function drawDarkWolfFrame(w, x, y) {
     if (run.darkImg) {
         const fw = run.darkImg.width / 4;
         const fh = run.darkImg.height / 4;
-        const sx = (w.animFrame || 0) * fw;
-        const sy = (w.dir || 0) * fh;
         const size = SPRITES.wolf.size;
-        ctx.drawImage(run.darkImg, sx, sy, fw, fh, x - size/2, y - size/2, size, size);
+        ctx.drawImage(run.darkImg, (w.animFrame || 0) * fw, (w.dir || 0) * fh, fw, fh,
+            x - size/2, y - size/2, size, size);
     } else {
         drawRotatedDarkSprite('wolf', x, y, w.angle + ROT_OFFSET_WOLF, SPRITES.wolf.size);
     }
@@ -801,10 +751,9 @@ function drawHunterFrame(x, y) {
     if (s.loaded) {
         const fw = s.img.width / 4;
         const fh = s.img.height / 4;
-        const sx = hunterFrame * fw;
-        const sy = hunterDir * fh;
         const size = SPRITES.hunter.size;
-        ctx.drawImage(s.img, sx, sy, fw, fh, x - size/2, y - size/2, size, size);
+        ctx.drawImage(s.img, hunterFrame * fw, hunterDir * fh, fw, fh,
+            x - size/2, y - size/2, size, size);
     } else {
         drawRotatedSprite('hunter', x, y, hunter.angle + ROT_OFFSET_HUNTER, SPRITES.hunter.size);
     }
@@ -831,17 +780,17 @@ function viewW() { return canvas.width  / ZOOM; }
 function viewH() { return canvas.height / ZOOM; }
 
 function updateZoom(dt) {
-    let base = computeBaseZoom();
-    let maxProximity = 0;
+    const base = computeBaseZoom();
+    let maxP = 0;
     for (const w of wolves) {
         if (w.dead || w.state === 'dying') continue;
         const d = dist(w, hedgehog);
         if (d < ZOOM_PROXIMITY_RADIUS) {
             const k = 1 - d / ZOOM_PROXIMITY_RADIUS;
-            if (k > maxProximity) maxProximity = k;
+            if (k > maxP) maxP = k;
         }
     }
-    ZOOM_TARGET = base * (1 + (ZOOM_DYNAMIC_MAX - 1) * maxProximity);
+    ZOOM_TARGET = base * (1 + (ZOOM_DYNAMIC_MAX - 1) * maxP);
     ZOOM += (ZOOM_TARGET - ZOOM) * Math.min(1, dt * ZOOM_LERP_SPEED);
 }
 
@@ -853,11 +802,7 @@ function generateWorld() {
             if (insideClearing(x, y, r)) continue;
             if (Math.hypot(x - 1200, y - 980) < 80 + r) continue;
             if (obstacles.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 25)) continue;
-            obstacles.push({
-                x, y, r, type: 'tree',
-                scale: depthScale(y), offY: depthOffsetY(y),
-                variantIndex: Math.floor(Math.random() * 4)
-            });
+            obstacles.push({ x, y, r, type: 'tree', scale: depthScale(y), offY: depthOffsetY(y), variantIndex: Math.floor(Math.random() * 4) });
             break;
         }
     }
@@ -930,7 +875,7 @@ canvas.addEventListener('pointerdown', setPointer);
 canvas.addEventListener('pointercancel', () => { mouseScreen = null; });
 
 function clearDynamicButtons() {
-    ['win-continue', 'restart-btn', 'change-btn', 'resume-btn'].forEach(id => {
+    ['win-continue','restart-btn','change-btn','resume-btn'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.remove();
     });
@@ -957,12 +902,7 @@ function showWinOverlay() {
     const isNew = kills > rec;
     if (isNew) setRecord(kills);
     ovTitle.textContent = '🏆 ПОБЕДА!';
-    ovText.innerHTML = 'Ты убил 25 волков!<br><br>' +
-        'Сложность: <b>' + D.label + '</b><br>' +
-        'Убито: <b>' + kills + '</b><br>' +
-        'Уровень: <b>' + breakCount + '</b><br>' +
-        'Рекорд: <b>' + Math.max(rec, kills) + '</b>' + (isNew ? ' 🎉' : '') +
-        '<br><br>Игра продолжается — теперь на рекорд! Сложность будет расти быстрее.';
+    ovText.innerHTML = 'Ты убил 25 волков!<br><br>Сложность: <b>' + D.label + '</b><br>Убито: <b>' + kills + '</b><br>Уровень: <b>' + breakCount + '</b><br>Рекорд: <b>' + Math.max(rec, kills) + '</b>' + (isNew ? ' 🎉' : '') + '<br><br>Игра продолжается — теперь на рекорд!';
     diffButtons.style.display = 'none';
     diffNote.style.display = 'none';
     clearDynamicButtons();
@@ -978,27 +918,23 @@ function endGame() {
     playSfx('lose');
     setRecord(kills);
     const rec = getRecord();
-    const isNew = kills >= rec && kills > 0;
     ovTitle.textContent = 'Игра окончена';
-    ovText.innerHTML = 'Убито: <b>' + kills + '</b><br>' +
-        'Уровень: <b>' + breakCount + '</b><br>' +
-        'Сложность: <b>' + D.label + '</b><br>' +
-        'Рекорд: <b>' + rec + '</b>' + (isNew ? ' 🎉' : '');
+    ovText.innerHTML = 'Убито: <b>' + kills + '</b><br>Уровень: <b>' + breakCount + '</b><br>Сложность: <b>' + D.label + '</b><br>Рекорд: <b>' + rec + '</b>';
     diffButtons.style.display = 'none';
     diffNote.style.display = 'none';
     clearDynamicButtons();
-    const restartBtn = document.createElement('button');
-    restartBtn.id = 'restart-btn';
-    restartBtn.textContent = 'ЗАНОВО';
-    restartBtn.onclick = () => startGame(currentDiffKey);
-    overlay.appendChild(restartBtn);
-    const changeBtn = document.createElement('button');
-    changeBtn.id = 'change-btn';
-    changeBtn.textContent = 'СМЕНИТЬ СЛОЖНОСТЬ';
-    changeBtn.style.fontSize = 'clamp(13px, 3.5vw, 16px)';
-    changeBtn.style.padding = '14px 30px';
-    changeBtn.onclick = () => { clearDynamicButtons(); showMenu(); };
-    overlay.appendChild(changeBtn);
+    const r = document.createElement('button');
+    r.id = 'restart-btn';
+    r.textContent = 'ЗАНОВО';
+    r.onclick = () => startGame(currentDiffKey);
+    overlay.appendChild(r);
+    const c = document.createElement('button');
+    c.id = 'change-btn';
+    c.textContent = 'СМЕНИТЬ СЛОЖНОСТЬ';
+    c.style.fontSize = 'clamp(13px, 3.5vw, 16px)';
+    c.style.padding = '14px 30px';
+    c.onclick = () => { clearDynamicButtons(); showMenu(); };
+    overlay.appendChild(c);
     overlay.classList.remove('hidden');
 }
 function pauseGame() {
@@ -1009,11 +945,11 @@ function pauseGame() {
     diffButtons.style.display = 'none';
     diffNote.style.display = 'none';
     clearDynamicButtons();
-    const resumeBtn = document.createElement('button');
-    resumeBtn.id = 'resume-btn';
-    resumeBtn.textContent = 'ПРОДОЛЖИТЬ';
-    resumeBtn.onclick = () => resumeGame();
-    overlay.appendChild(resumeBtn);
+    const b = document.createElement('button');
+    b.id = 'resume-btn';
+    b.textContent = 'ПРОДОЛЖИТЬ';
+    b.onclick = () => resumeGame();
+    overlay.appendChild(b);
     overlay.classList.remove('hidden');
 }
 function resumeGame() {
@@ -1052,17 +988,12 @@ function startGame(diffKey) {
     hunter.hp = 3; hunter.target = null; hunter.angle = Math.PI / 2; hunter.turnDelay = 0;
     hunterDir = 0; hunterFrame = 0; hunterAnimTime = 0; hunterShooting = false;
     wolves = []; sparks = []; bullets = []; fireParticles = []; damageFlash = 0;
-    hearts = []; deathFx = [];
-    fireSpawnAccum = 0;
+    hearts = []; deathFx = []; fireSpawnAccum = 0;
     ammo = 1; reloadTimer = 0;
     spawnTimer = D.spawnInterval - INITIAL_DELAY;
     kills = 0; killsSinceReload = 0; killsSinceBreak = 0; breakTimer = 0;
-    breakCount = 0; hedgehogWasHidden = false; mouseScreen = null;
-    winShown = false;
-    hunterVoiceTimer = 0;
-    lastHunterVoiceTime = 0;
-    lastHunterVoiceReloadTime = 0;
-    lastProximityGrowlTime = 0;
+    breakCount = 0; hedgehogWasHidden = false; mouseScreen = null; winShown = false;
+    hunterVoiceTimer = 0; lastHunterVoiceTime = 0; lastHunterVoiceReloadTime = 0; lastProximityGrowlTime = 0;
     generateWorld();
     traps.forEach(t => { t.active = true; });
     if (!grassCanvas || grassCanvas.width !== WORLD_W) buildGrassCanvas();
@@ -1116,20 +1047,10 @@ function spawnWolf() {
         const y = clamp(hunter.y + Math.sin(angle) * d, 40, WORLD_H - 40);
         if (obstacles.some(o => Math.hypot(o.x - x, o.y - y) < o.r + 25)) continue;
         if (traps.some(t => t.active && Math.hypot(t.x - x, t.y - y) < t.r + 30)) continue;
-        wolves.push({
-            x, y, radius: 14, targetingHedgehog: false, state: 'hunt',
-            searchTimer: 0, angle: Math.PI / 2, patienceT: 0,
-            postBite: false, postBiteT: 0,
-            animTime: 0, animFrame: 0, dir: 0
-        });
+        wolves.push({ x, y, radius: 14, targetingHedgehog: false, state: 'hunt', searchTimer: 0, angle: Math.PI / 2, patienceT: 0, postBite: false, postBiteT: 0, animTime: 0, animFrame: 0, dir: 0 });
         return;
     }
-    wolves.push({
-        x: 100, y: 100, radius: 14, targetingHedgehog: false, state: 'hunt',
-        searchTimer: 0, angle: Math.PI / 2, patienceT: 0,
-        postBite: false, postBiteT: 0,
-        animTime: 0, animFrame: 0, dir: 0
-    });
+    wolves.push({ x: 100, y: 100, radius: 14, targetingHedgehog: false, state: 'hunt', searchTimer: 0, angle: Math.PI / 2, patienceT: 0, postBite: false, postBiteT: 0, animTime: 0, animFrame: 0, dir: 0 });
 }
 function rayCircle(ox, oy, dx, dy, cx, cy, r) {
     const fx = ox - cx, fy = oy - cy;
@@ -1150,9 +1071,7 @@ function getLOSBlock(from, to) {
     let best = null;
     for (const o of obstacles) {
         const t = rayCircle(from.x, from.y, nx, ny, o.x, o.y, o.r);
-        if (t !== null && t < d && (best === null || t < best.t)) {
-            best = { t, obstacle: o, x: from.x + nx * t, y: from.y + ny * t };
-        }
+        if (t !== null && t < d && (best === null || t < best.t)) best = { t, obstacle: o, x: from.x + nx * t, y: from.y + ny * t };
     }
     return best;
 }
@@ -1162,38 +1081,24 @@ function killWolf(wolf, byTrap = false) {
     wolf.state = 'dying';
     wolf.deathT = 0;
     wolf.spin = (Math.random() - 0.5) * 6;
-    deathFx.push({
-        x: wolf.x, y: wolf.y,
-        ttl: DEATH_DURATION, maxTtl: DEATH_DURATION,
+    deathFx.push({ x: wolf.x, y: wolf.y, ttl: DEATH_DURATION, maxTtl: DEATH_DURATION,
         parts: Array.from({ length: 10 }, () => ({
-            x: wolf.x + (Math.random() - 0.5) * 16,
-            y: wolf.y + (Math.random() - 0.5) * 16,
-            vx: (Math.random() - 0.5) * 180,
-            vy: (Math.random() - 0.5) * 180 - 40,
-            size: 2 + Math.random() * 3,
-            life: 0.4 + Math.random() * 0.4,
-            maxLife: 0.4 + Math.random() * 0.4,
-            color: Math.random() < 0.5 ? 'rgba(200, 30, 30,' : 'rgba(255, 180, 80,'
+            x: wolf.x + (Math.random() - 0.5) * 16, y: wolf.y + (Math.random() - 0.5) * 16,
+            vx: (Math.random() - 0.5) * 180, vy: (Math.random() - 0.5) * 180 - 40,
+            size: 2 + Math.random() * 3, life: 0.4 + Math.random() * 0.4, maxLife: 0.4 + Math.random() * 0.4,
+            color: Math.random() < 0.5 ? 'rgba(200,30,30,' : 'rgba(255,180,80,'
         }))
     });
     if (!byTrap && Math.random() < D.heartDropChance) {
-        hearts.push({
-            x: wolf.x, y: wolf.y,
-            type: Math.random() < 0.5 ? 'hedgehog' : 'hunter',
-            life: HEART_LIFETIME, maxLife: HEART_LIFETIME,
-            bobPhase: Math.random() * Math.PI * 2
-        });
+        hearts.push({ x: wolf.x, y: wolf.y, type: Math.random() < 0.5 ? 'hedgehog' : 'hunter', life: HEART_LIFETIME, maxLife: HEART_LIFETIME, bobPhase: Math.random() * Math.PI * 2 });
     }
     registerKill();
 }
 
 function wolfBiteAndFlee(wolf) {
     playSfx('wolf_bite');
-    wolf.state = 'flee';
-    wolf.targetingHedgehog = false;
-    wolf.postBite = true;
-    wolf.postBiteT = 0;
-    wolf.patienceT = 0;
+    wolf.state = 'flee'; wolf.targetingHedgehog = false; wolf.postBite = true;
+    wolf.postBiteT = 0; wolf.patienceT = 0;
 }
 
 function registerKill() {
@@ -1210,16 +1115,10 @@ function registerKill() {
         if (killsSinceBreak >= getBreakKills()) {
             breakTimer = BREAK_DURATION; killsSinceBreak = 0; spawnTimer = 0; breakCount++;
             playSfx('break_start');
-            wolves.forEach(w => {
-                if (w.state !== 'dying') { w.state = 'flee'; w.targetingHedgehog = false; }
-            });
+            wolves.forEach(w => { if (w.state !== 'dying') { w.state = 'flee'; w.targetingHedgehog = false; } });
         }
     }
-    if (!winShown && kills >= WIN_KILLS) {
-        winShown = true;
-        setRecord(kills);
-        showWinOverlay();
-    }
+    if (!winShown && kills >= WIN_KILLS) { winShown = true; setRecord(kills); showWinOverlay(); }
 }
 function updateHedgehog(dt) {
     let vx = 0, vy = 0;
@@ -1238,23 +1137,12 @@ function updateHedgehog(dt) {
         hedgehog.x += (vx / len) * HEDGEHOG_SPEED * dt;
         hedgehog.y += (vy / len) * HEDGEHOG_SPEED * dt;
         hedgehog.angle = Math.atan2(vy, vx);
-
-        if (Math.abs(vx) > Math.abs(vy)) {
-            hedgehogDir = vx > 0 ? 1 : 2;
-        } else {
-            hedgehogDir = vy > 0 ? 0 : 3;
-        }
-
+        if (Math.abs(vx) > Math.abs(vy)) hedgehogDir = vx > 0 ? 1 : 2;
+        else hedgehogDir = vy > 0 ? 0 : 3;
         hedgehogAnimTime += dt;
-        const frameDur = 1 / HEDGEHOG_ANIM_FPS;
-        if (hedgehogAnimTime >= frameDur) {
-            hedgehogFrame = (hedgehogFrame + 1) % 4;
-            hedgehogAnimTime -= frameDur;
-        }
-    } else {
-        hedgehogFrame = 0;
-        hedgehogAnimTime = 0;
-    }
+        const fd = 1 / HEDGEHOG_ANIM_FPS;
+        if (hedgehogAnimTime >= fd) { hedgehogFrame = (hedgehogFrame + 1) % 4; hedgehogAnimTime -= fd; }
+    } else { hedgehogFrame = 0; hedgehogAnimTime = 0; }
     resolveObstacles(hedgehog);
 }
 function checkBushEntry() {
@@ -1280,56 +1168,35 @@ function updateWolves(dt) {
         if (wolf.patienceT === undefined) wolf.patienceT = 0;
         if (wolf.postBite === undefined) wolf.postBite = false;
         if (wolf.postBiteT === undefined) wolf.postBiteT = 0;
-
         const dH = dist(wolf, hedgehog), dHunt = dist(wolf, hunter);
-
         if (breakTimer > 0 || wolf.state === 'flee') {
             const wasPostBite = wolf.postBite;
-            if (!wolf.state || wolf.state !== 'flee') {
-                wolf.state = 'flee';
-                wolf.targetingHedgehog = false;
-            }
+            if (!wolf.state || wolf.state !== 'flee') { wolf.state = 'flee'; wolf.targetingHedgehog = false; }
             const dxF = wolf.x - hunter.x, dyF = wolf.y - hunter.y;
             const dF = Math.hypot(dxF, dyF);
-            if (dF > 0) {
-                wolf.x += (dxF / dF) * baseSpeed * FLEE_SPEED_MULT * dt;
-                wolf.y += (dyF / dF) * baseSpeed * FLEE_SPEED_MULT * dt;
-                wolf.angle = Math.atan2(dyF, dxF);
-            }
+            if (dF > 0) { wolf.x += (dxF/dF) * baseSpeed * FLEE_SPEED_MULT * dt; wolf.y += (dyF/dF) * baseSpeed * FLEE_SPEED_MULT * dt; wolf.angle = Math.atan2(dyF, dxF); }
             resolveObstacles(wolf);
             if (wasPostBite) {
-                if (D.postBiteBehavior === 'despawn') {
-                    if (dF > FLEE_DESPAWN_DIST) wolf.dead = true;
-                } else if (D.postBiteBehavior === 'wait') {
+                if (D.postBiteBehavior === 'despawn') { if (dF > FLEE_DESPAWN_DIST) wolf.dead = true; }
+                else if (D.postBiteBehavior === 'wait') {
                     if (dF > FLEE_DESPAWN_DIST) {
                         wolf.postBiteT += dt;
-                        if (wolf.postBiteT >= WOLF_POST_BITE_WAIT) {
-                            wolf.state = 'hunt';
-                            wolf.postBite = false;
-                            wolf.postBiteT = 0;
-                            wolf.patienceT = 0;
-                        }
+                        if (wolf.postBiteT >= WOLF_POST_BITE_WAIT) { wolf.state = 'hunt'; wolf.postBite = false; wolf.postBiteT = 0; wolf.patienceT = 0; }
                     }
                 }
-            } else {
-                if (dF > FLEE_DESPAWN_DIST) wolf.dead = true;
-            }
+            } else { if (dF > FLEE_DESPAWN_DIST) wolf.dead = true; }
             return;
         }
-
         if (dH < wolf.radius + hedgehog.radius && !hidden) {
             hedgehog.hp -= 1; damageFlash = 0.4;
             playSfx('hedgehog_hurt', 0.85, 0.08);
-            wolfBiteAndFlee(wolf);
-            return;
+            wolfBiteAndFlee(wolf); return;
         }
         if (dHunt < wolf.radius + hunter.radius) {
             hunter.hp -= 1; damageFlash = 0.4;
             playSfx('hunter_hurt', 0.85, 0.08);
-            wolfBiteAndFlee(wolf);
-            return;
+            wolfBiteAndFlee(wolf); return;
         }
-
         if (wolf.state === 'search') {
             wolf.searchTimer -= dt;
             if (wolf.searchTimer <= 0) wolf.state = 'hunt';
@@ -1340,40 +1207,28 @@ function updateWolves(dt) {
             wolf.state = 'chase_hedgehog'; wolf.targetingHedgehog = true; wolf.patienceT = 0;
             const dx = hedgehog.x - wolf.x, dy = hedgehog.y - wolf.y;
             const dd = Math.hypot(dx, dy);
-            if (dd > 0) {
-                wolf.x += (dx / dd) * baseSpeed * dt;
-                wolf.y += (dy / dd) * baseSpeed * dt;
-                wolf.angle = Math.atan2(dy, dx);
-            }
+            if (dd > 0) { wolf.x += (dx/dd) * baseSpeed * dt; wolf.y += (dy/dd) * baseSpeed * dt; wolf.angle = Math.atan2(dy, dx); }
             resolveObstacles(wolf);
             traps.forEach(trap => {
-                if (trap.active && dist(wolf, trap) < trap.r) {
-                    trap.active = false;
-                    playSfx('trap');
-                    killWolf(wolf, true);
-                }
+                if (trap.active && dist(wolf, trap) < trap.r) { trap.active = false; playSfx('trap'); killWolf(wolf, true); }
             });
             return;
         }
         if (wolf.state === 'chase_hedgehog') { wolf.state = 'hunt'; wolf.targetingHedgehog = false; }
-
         const angleToWolf = angleFromHunterTo(wolf.x, wolf.y);
         const inCone = angleToWolf < HUNTER_TARGET_CONE;
         const isBehind = angleToWolf > WOLF_STRIKE_ANGLE;
-
         if (inCone && dHunt < SAFE && dHunt > WOLF_RETREAT_MIN) {
             wolf.state = 'retreat';
             const awayX = wolf.x - hunter.x, awayY = wolf.y - hunter.y;
             const awayLen = Math.hypot(awayX, awayY) || 1;
-            const nx = awayX / awayLen, ny = awayY / awayLen;
+            const nx = awayX/awayLen, ny = awayY/awayLen;
             const perpX = -ny, perpY = nx;
             const perpDot = Math.cos(hunter.angle) * perpX + Math.sin(hunter.angle) * perpY;
             const sideSign = perpDot > 0 ? -1 : 1;
-            const rx = nx * 0.7 + perpX * sideSign * 0.7;
-            const ry = ny * 0.7 + perpY * sideSign * 0.7;
+            const rx = nx*0.7 + perpX*sideSign*0.7, ry = ny*0.7 + perpY*sideSign*0.7;
             const rlen = Math.hypot(rx, ry) || 1;
-            wolf.x += (rx / rlen) * baseSpeed * dt;
-            wolf.y += (ry / rlen) * baseSpeed * dt;
+            wolf.x += (rx/rlen) * baseSpeed * dt; wolf.y += (ry/rlen) * baseSpeed * dt;
             wolf.angle = Math.atan2(ry, rx);
             resolveObstacles(wolf);
             wolf.patienceT += dt;
@@ -1385,25 +1240,15 @@ function updateWolves(dt) {
             wolf.state = 'strike';
             const dx = hunter.x - wolf.x, dy = hunter.y - wolf.y;
             const dd = Math.hypot(dx, dy);
-            if (dd > 0) {
-                wolf.x += (dx / dd) * baseSpeed * STRIKE_SPD * dt;
-                wolf.y += (dy / dd) * baseSpeed * STRIKE_SPD * dt;
-                wolf.angle = Math.atan2(dy, dx);
-            }
+            if (dd > 0) { wolf.x += (dx/dd) * baseSpeed * STRIKE_SPD * dt; wolf.y += (dy/dd) * baseSpeed * STRIKE_SPD * dt; wolf.angle = Math.atan2(dy, dx); }
             resolveObstacles(wolf);
-            wolf.patienceT = 0;
-            return;
+            wolf.patienceT = 0; return;
         }
         if (wolf.state === 'commit') {
             const dx = hunter.x - wolf.x, dy = hunter.y - wolf.y;
             const dd = Math.hypot(dx, dy);
-            if (dd > 0) {
-                wolf.x += (dx / dd) * baseSpeed * WOLF_COMMIT_SPEED * dt;
-                wolf.y += (dy / dd) * baseSpeed * WOLF_COMMIT_SPEED * dt;
-                wolf.angle = Math.atan2(dy, dx);
-            }
-            resolveObstacles(wolf);
-            return;
+            if (dd > 0) { wolf.x += (dx/dd) * baseSpeed * WOLF_COMMIT_SPEED * dt; wolf.y += (dy/dd) * baseSpeed * WOLF_COMMIT_SPEED * dt; wolf.angle = Math.atan2(dy, dx); }
+            resolveObstacles(wolf); return;
         }
         if (dHunt > SAFE) {
             wolf.state = 'approach';
@@ -1411,18 +1256,13 @@ function updateWolves(dt) {
             const behind = pointBehindHunter(CIRCLE);
             const cosA = Math.cos(jitter), sinA = Math.sin(jitter);
             const vx = behind.x - hunter.x, vy = behind.y - hunter.y;
-            const jx = vx * cosA - vy * sinA, jy = vx * sinA + vy * cosA;
+            const jx = vx*cosA - vy*sinA, jy = vx*sinA + vy*cosA;
             const tx = hunter.x + jx, ty = hunter.y + jy;
             const dx = tx - wolf.x, dy = ty - wolf.y;
             const dd = Math.hypot(dx, dy);
-            if (dd > 8) {
-                wolf.x += (dx / dd) * baseSpeed * dt;
-                wolf.y += (dy / dd) * baseSpeed * dt;
-                wolf.angle = Math.atan2(dy, dx);
-            }
+            if (dd > 8) { wolf.x += (dx/dd) * baseSpeed * dt; wolf.y += (dy/dd) * baseSpeed * dt; wolf.angle = Math.atan2(dy, dx); }
             resolveObstacles(wolf);
-            wolf.patienceT = 0;
-            return;
+            wolf.patienceT = 0; return;
         }
         wolf.state = 'circle';
         const dxc = wolf.x - hunter.x, dyc = wolf.y - hunter.y;
@@ -1433,50 +1273,32 @@ function updateWolves(dt) {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         let dirSign;
-        if (wolf._lastDirSign !== undefined && Math.abs(diff) < 0.25) {
-            dirSign = wolf._lastDirSign;
-        } else {
-            dirSign = diff > 0 ? 1 : -1;
-        }
+        if (wolf._lastDirSign !== undefined && Math.abs(diff) < 0.25) dirSign = wolf._lastDirSign;
+        else dirSign = diff > 0 ? 1 : -1;
         wolf._lastDirSign = dirSign;
-        const tangentX = -Math.sin(angleAround) * dirSign;
-        const tangentY = Math.cos(angleAround) * dirSign;
+        const tangentX = -Math.sin(angleAround) * dirSign, tangentY = Math.cos(angleAround) * dirSign;
         const radialError = dc - CIRCLE;
-        const radialX = (dxc / dc) * radialError * 0.02;
-        const radialY = (dyc / dc) * radialError * 0.02;
+        const radialX = (dxc/dc) * radialError * 0.02, radialY = (dyc/dc) * radialError * 0.02;
         const mvx = tangentX + radialX, mvy = tangentY + radialY;
         const mlen = Math.hypot(mvx, mvy) || 1;
-        wolf.x += (mvx / mlen) * baseSpeed * WOLF_CIRCLE_SPEED * dt;
-        wolf.y += (mvy / mlen) * baseSpeed * WOLF_CIRCLE_SPEED * dt;
+        wolf.x += (mvx/mlen) * baseSpeed * WOLF_CIRCLE_SPEED * dt;
+        wolf.y += (mvy/mlen) * baseSpeed * WOLF_CIRCLE_SPEED * dt;
         wolf.angle = Math.atan2(mvy, mvx);
         resolveObstacles(wolf);
         if (!isBehind) wolf.patienceT += dt; else wolf.patienceT = 0;
         if (wolf.patienceT > PATIENCE) { wolf.state = 'commit'; wolf.patienceT = 0; }
         traps.forEach(trap => {
-            if (trap.active && dist(wolf, trap) < trap.r) {
-                trap.active = false;
-                playSfx('trap');
-                killWolf(wolf, true);
-            }
+            if (trap.active && dist(wolf, trap) < trap.r) { trap.active = false; playSfx('trap'); killWolf(wolf, true); }
         });
     });
-
     wolves.forEach(wolf => {
         if (wolf.state === 'dying') return;
-        if (wolf.state === 'search') {
-            wolf.animFrame = 0;
-            wolf.animTime = 0;
-            return;
-        }
+        if (wolf.state === 'search') { wolf.animFrame = 0; wolf.animTime = 0; return; }
         wolf.animTime = (wolf.animTime || 0) + dt;
         const fd = 1 / WOLF_ANIM_FPS;
-        if (wolf.animTime >= fd) {
-            wolf.animTime -= fd;
-            wolf.animFrame = ((wolf.animFrame || 0) + 1) % 4;
-        }
+        if (wolf.animTime >= fd) { wolf.animTime -= fd; wolf.animFrame = ((wolf.animFrame || 0) + 1) % 4; }
         wolf.dir = angleToDir(wolf.angle);
     });
-
     const nowSec = performance.now() / 1000;
     if (nowSec - lastProximityGrowlTime > WOLF_GROWL_COOLDOWN) {
         let anyInRadius = false;
@@ -1484,12 +1306,8 @@ function updateWolves(dt) {
             if (w.state === 'dying' || w.state === 'flee') continue;
             if (dist(w, campfire) < WOLF_GROWL_RADIUS) { anyInRadius = true; break; }
         }
-        if (anyInRadius) {
-            lastProximityGrowlTime = nowSec;
-            playSfx('wolf_growl', 0.35);
-        }
+        if (anyInRadius) { lastProximityGrowlTime = nowSec; playSfx('wolf_growl', 0.35); }
     }
-
     separateWolves();
     wolves = wolves.filter(w => {
         if (w.dead) return false;
@@ -1509,27 +1327,19 @@ function updateHearts(dt) {
     }
     hearts = hearts.filter(h => h.life > 0);
 }
-
 function updateDeathFx(dt) {
     deathFx.forEach(fx => {
         fx.ttl -= dt;
-        fx.parts.forEach(p => {
-            p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; p.life -= dt;
-        });
+        fx.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; p.life -= dt; });
     });
     deathFx = deathFx.filter(fx => fx.ttl > 0);
 }
-
 function fireBullet(target) {
     playSfx('shot');
     const dx = target.x - hunter.x, dy = target.y - hunter.y;
     const d = Math.hypot(dx, dy) || 1;
     const nx = dx / d, ny = dy / d;
-    bullets.push({
-        x: hunter.x + nx * 30, y: hunter.y + ny * 30,
-        vx: nx * BULLET_SPEED, vy: ny * BULLET_SPEED,
-        target, trail: [], life: BULLET_LIFE, dead: false
-    });
+    bullets.push({ x: hunter.x + nx * 30, y: hunter.y + ny * 30, vx: nx * BULLET_SPEED, vy: ny * BULLET_SPEED, target, trail: [], life: BULLET_LIFE, dead: false });
 }
 function updateBullets(dt) {
     bullets.forEach(b => {
@@ -1546,16 +1356,12 @@ function updateBullets(dt) {
             }
         }
         for (const o of obstacles) {
-            if (Math.hypot(b.x - o.x, b.y - o.y) < o.r) {
-                sparks.push({ x: b.x, y: b.y, ttl: 0.5, maxTtl: 0.5 });
-                b.dead = true; break;
-            }
+            if (Math.hypot(b.x - o.x, b.y - o.y) < o.r) { sparks.push({ x: b.x, y: b.y, ttl: 0.5, maxTtl: 0.5 }); b.dead = true; break; }
         }
         if (b.life <= 0 || b.x < 0 || b.x > WORLD_W || b.y < 0 || b.y > WORLD_H) b.dead = true;
     });
     bullets = bullets.filter(b => !b.dead);
 }
-
 function updateFireParticles(dt) {
     fireSpawnAccum += dt * FIRE_PARTICLES_PER_SEC;
     while (fireSpawnAccum >= 1) {
@@ -1563,12 +1369,9 @@ function updateFireParticles(dt) {
         const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.1;
         const speed = 25 + Math.random() * 45;
         fireParticles.push({
-            x: campfire.x + (Math.random() - 0.5) * 14,
-            y: campfire.y - 6 + (Math.random() - 0.5) * 6,
-            vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 12,
-            vy: Math.sin(angle) * speed,
-            life: 0.6 + Math.random() * 0.6, maxLife: 0,
-            size: 1.5 + Math.random() * 2.2, hue: 20 + Math.random() * 30
+            x: campfire.x + (Math.random() - 0.5) * 14, y: campfire.y - 6 + (Math.random() - 0.5) * 6,
+            vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 12, vy: Math.sin(angle) * speed,
+            life: 0.6 + Math.random() * 0.6, maxLife: 0, size: 1.5 + Math.random() * 2.2, hue: 20 + Math.random() * 30
         });
     }
     fireParticles.forEach(p => {
@@ -1578,15 +1381,10 @@ function updateFireParticles(dt) {
     });
     fireParticles = fireParticles.filter(p => p.life > 0);
 }
-
 function updateHunter(dt) {
     if (reloadTimer > 0) {
         reloadTimer -= dt;
-        if (reloadTimer <= 0) {
-            ammo = 1;
-            reloadTimer = 0;
-            playSfx('reload', 0.5);
-        }
+        if (reloadTimer <= 0) { ammo = 1; reloadTimer = 0; playSfx('reload', 0.5); }
     }
     const prevTarget = hunter.target;
     hunter.target = null;
@@ -1613,11 +1411,8 @@ function updateHunter(dt) {
     if (hunter.target !== prevTarget) hunter.turnDelay = D.hunterTurnDelay;
     if (hunter.turnDelay > 0) hunter.turnDelay -= dt;
     let aimAngle;
-    if (hunter.target && !hunter.target.dead && hunter.target.state !== 'dying') {
-        aimAngle = Math.atan2(hunter.target.y - hunter.y, hunter.target.x - hunter.x);
-    } else {
-        aimAngle = Math.atan2(hedgehog.y - hunter.y, hedgehog.x - hunter.x);
-    }
+    if (hunter.target && !hunter.target.dead && hunter.target.state !== 'dying') aimAngle = Math.atan2(hunter.target.y - hunter.y, hunter.target.x - hunter.x);
+    else aimAngle = Math.atan2(hedgehog.y - hunter.y, hedgehog.x - hunter.x);
     if (hunter.turnDelay > 0) {
         let diff = aimAngle - hunter.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1625,18 +1420,14 @@ function updateHunter(dt) {
         const maxStep = D.hunterTurnSpeed * dt;
         if (Math.abs(diff) > maxStep) diff = Math.sign(diff) * maxStep;
         hunter.angle += diff;
-    } else {
-        hunter.angle = aimAngle;
-    }
+    } else { hunter.angle = aimAngle; }
     if (hunter.target && ammo > 0 && !hunter.target.dead) {
         if (angleFromHunterTo(hunter.target.x, hunter.target.y) < HUNTER_TARGET_CONE * 0.8) {
             const block = getLOSBlock(hunter, hunter.target);
             if (block) sparks.push({ x: block.x, y: block.y, ttl: 0.5, maxTtl: 0.5 });
             else fireBullet(hunter.target);
             ammo = 0; reloadTimer = RELOAD_TIME;
-            hunterShooting = true;
-            hunterFrame = 0;
-            hunterAnimTime = 0;
+            hunterShooting = true; hunterFrame = 0; hunterAnimTime = 0;
             tryHunterVoiceReload();
         }
     }
@@ -1647,15 +1438,9 @@ function updateHunter(dt) {
         while (hunterAnimTime >= fd) {
             hunterAnimTime -= fd;
             hunterFrame++;
-            if (hunterFrame >= 4) {
-                hunterFrame = 0;
-                hunterShooting = false;
-                break;
-            }
+            if (hunterFrame >= 4) { hunterFrame = 0; hunterShooting = false; break; }
         }
-    } else {
-        hunterFrame = 0;
-    }
+    } else hunterFrame = 0;
 }
 function updateSparks(dt) { sparks.forEach(s => s.ttl -= dt); sparks = sparks.filter(s => s.ttl > 0); }
 function updateCamera(dt) {
@@ -1671,8 +1456,7 @@ function updateCamera(dt) {
 function drawWolf(w) {
     if (w.state === 'dying') {
         const t = w.deathT / DEATH_DURATION;
-        drawRotatedSprite('wolf', w.x, w.y, w.angle + ROT_OFFSET_WOLF + w.spin * t,
-                          SPRITES.wolf.size * (1 - t * 0.6), 1 - t);
+        drawRotatedSprite('wolf', w.x, w.y, w.angle + ROT_OFFSET_WOLF + w.spin * t, SPRITES.wolf.size * (1 - t * 0.6), 1 - t);
         return;
     }
     if (!isWolfVisible(w)) return;
@@ -1680,45 +1464,26 @@ function drawWolf(w) {
     if (isPostBite) {
         const puls = 0.5 + 0.5 * Math.sin(performance.now() * 0.02);
         const auraR = 26 + puls * 8;
-        ctx.beginPath();
-        ctx.arc(w.x, w.y, auraR, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 40, 40, ${0.20 + puls * 0.30})`;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(w.x, w.y, auraR + 4, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255, 80, 80, ${0.35 + puls * 0.45})`;
-        ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(w.x, w.y, auraR, 0, Math.PI * 2); ctx.fillStyle = `rgba(255,40,40,${0.20 + puls * 0.30})`; ctx.fill();
+        ctx.beginPath(); ctx.arc(w.x, w.y, auraR + 4, 0, Math.PI * 2); ctx.strokeStyle = `rgba(255,80,80,${0.35 + puls * 0.45})`; ctx.lineWidth = 2; ctx.stroke();
         drawShadow(w.x, w.y + 8, 18, 0.5);
         drawDarkWolfFrame(w, w.x, w.y);
-        const prevA = ctx.globalAlpha;
-        ctx.globalAlpha = 0.45;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        ctx.beginPath(); ctx.arc(w.x, w.y, 18, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = prevA;
     } else {
         drawShadow(w.x, w.y + 8, 18);
         let tint;
-        if (w.state === 'flee') tint = 'rgba(180, 180, 180, 0.3)';
-        else if (w.state === 'search') tint = 'rgba(140, 140, 140, 0.3)';
-        else if (w.state === 'strike' || w.state === 'commit') tint = 'rgba(255, 40, 40, 0.45)';
-        else if (w.state === 'chase_hedgehog') tint = 'rgba(220, 120, 40, 0.32)';
-        else if (w.state === 'retreat' || w.state === 'circle' || w.state === 'approach') tint = 'rgba(200, 180, 60, 0.25)';
-        else tint = 'rgba(200, 30, 30, 0.28)';
+        if (w.state === 'flee') tint = 'rgba(180,180,180,0.3)';
+        else if (w.state === 'search') tint = 'rgba(140,140,140,0.3)';
+        else if (w.state === 'strike' || w.state === 'commit') tint = 'rgba(255,40,40,0.45)';
+        else if (w.state === 'chase_hedgehog') tint = 'rgba(220,120,40,0.32)';
+        else if (w.state === 'retreat' || w.state === 'circle' || w.state === 'approach') tint = 'rgba(200,180,60,0.25)';
+        else tint = 'rgba(200,30,30,0.28)';
         ctx.beginPath(); ctx.arc(w.x, w.y, 26, 0, Math.PI * 2); ctx.fillStyle = tint; ctx.fill();
         drawWolfFrame(w, w.x, w.y);
     }
-    if (w.state === 'search') {
-        ctx.fillStyle = '#ffff66'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center';
-        ctx.fillText('?', w.x, w.y - 34);
-    } else if (w.state === 'flee' && !w.postBite) {
-        ctx.fillStyle = '#cccccc'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
-        ctx.fillText('»', w.x, w.y - 34);
-    } else if (w.state === 'strike' || w.state === 'commit') {
-        ctx.fillStyle = '#ff4444'; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
-        ctx.fillText('!', w.x, w.y - 34);
-    }
+    if (w.state === 'search') { ctx.fillStyle = '#ffff66'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', w.x, w.y - 34); }
+    else if (w.state === 'flee' && !w.postBite) { ctx.fillStyle = '#cccccc'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.fillText('»', w.x, w.y - 34); }
+    else if (w.state === 'strike' || w.state === 'commit') { ctx.fillStyle = '#ff4444'; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.fillText('!', w.x, w.y - 34); }
 }
-
 function drawHunter() {
     drawShadow(hunter.x, hunter.y + 20, 32);
     drawHunterFrame(hunter.x, hunter.y);
@@ -1727,25 +1492,17 @@ function drawHunter() {
         const block = getLOSBlock(hunter, hunter.target);
         ctx.save();
         ctx.beginPath(); ctx.moveTo(hunter.x, hunter.y);
-        if (block) {
-            ctx.lineTo(block.x, block.y);
-            ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(160, 160, 160, 0.55)';
-        } else {
-            ctx.lineTo(hunter.target.x, hunter.target.y);
-            ctx.setLineDash([6, 8]);
-            ctx.strokeStyle = canFire ? 'rgba(255, 60, 60, 0.55)' : 'rgba(150, 150, 150, 0.35)';
-        }
+        if (block) { ctx.lineTo(block.x, block.y); ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(160,160,160,0.55)'; }
+        else { ctx.lineTo(hunter.target.x, hunter.target.y); ctx.setLineDash([6, 8]); ctx.strokeStyle = canFire ? 'rgba(255,60,60,0.55)' : 'rgba(150,150,150,0.35)'; }
         ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
         if (block) {
-            ctx.strokeStyle = 'rgba(220, 220, 220, 0.85)'; ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(220,220,220,0.85)'; ctx.lineWidth = 2;
             const bx = block.x, by = block.y;
-            ctx.beginPath();
-            ctx.moveTo(bx - 6, by - 6); ctx.lineTo(bx + 6, by + 6);
-            ctx.moveTo(bx - 6, by + 6); ctx.lineTo(bx + 6, by - 6);
-            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(bx - 6, by - 6); ctx.lineTo(bx + 6, by + 6);
+            ctx.moveTo(bx - 6, by + 6); ctx.lineTo(bx + 6, by - 6); ctx.stroke();
         } else {
             const tx = hunter.target.x, ty = hunter.target.y, cs = 10;
-            ctx.strokeStyle = canFire ? 'rgba(255, 90, 90, 0.95)' : 'rgba(180, 180, 180, 0.6)';
+            ctx.strokeStyle = canFire ? 'rgba(255,90,90,0.95)' : 'rgba(180,180,180,0.6)';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(tx - cs, ty); ctx.lineTo(tx - 3, ty);
@@ -1759,62 +1516,40 @@ function drawHunter() {
     }
     if (reloadTimer > 0) {
         ctx.fillStyle = '#ff6666'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
-        ctx.fillText('⏳ ' + reloadTimer.toFixed(1), hunter.x, hunter.y - 60);
+        ctx.fillText('⏳ ' + reloadTimer.toFixed(1), hunter.x, hunter.y - 70);
     }
 }
 
 function draw() {
     ctx.fillStyle = '#050a07';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
     if (grassCanvas) {
-        const viewLeft = Math.max(0, cam.x);
-        const viewTop = Math.max(0, cam.y);
-        const viewRight = Math.min(WORLD_W, cam.x + viewW());
-        const viewBottom = Math.min(WORLD_H, cam.y + viewH());
-        const sx = viewLeft, sy = viewTop;
-        const sw = viewRight - viewLeft, sh = viewBottom - viewTop;
+        const vl = Math.max(0, cam.x), vt = Math.max(0, cam.y);
+        const vr = Math.min(WORLD_W, cam.x + viewW()), vb = Math.min(WORLD_H, cam.y + viewH());
+        const sw = vr - vl, sh = vb - vt;
         if (sw > 0 && sh > 0) {
-            ctx.drawImage(grassCanvas, sx, sy, sw, sh,
-                (sx - cam.x) * ZOOM, (sy - cam.y) * ZOOM, sw * ZOOM, sh * ZOOM);
+            ctx.drawImage(grassCanvas, vl, vt, sw, sh, (vl - cam.x) * ZOOM, (vt - cam.y) * ZOOM, sw * ZOOM, sh * ZOOM);
         }
     }
-
     ctx.save();
     ctx.scale(ZOOM, ZOOM);
     ctx.translate(-cam.x, -cam.y);
     const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.15;
     const fg = ctx.createRadialGradient(campfire.x, campfire.y, 0, campfire.x, campfire.y, campfire.radius * 4.5 * pulse);
-    fg.addColorStop(0, 'rgba(255, 200, 50, 0.55)');
-    fg.addColorStop(0.4, 'rgba(255, 120, 20, 0.22)');
-    fg.addColorStop(1, 'rgba(255, 80, 0, 0)');
+    fg.addColorStop(0, 'rgba(255,200,50,0.55)');
+    fg.addColorStop(0.4, 'rgba(255,120,20,0.22)');
+    fg.addColorStop(1, 'rgba(255,80,0,0)');
     ctx.fillStyle = fg;
     ctx.beginPath(); ctx.arc(campfire.x, campfire.y, campfire.radius * 4.5 * pulse, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    const viewLeft = cam.x - 200;
-    const viewRight = cam.x + viewW() + 200;
-    const viewTop = cam.y - 300;
-    const viewBottom = cam.y + viewH() + 200;
-
+    const vL = cam.x - 200, vR = cam.x + viewW() + 200, vT = cam.y - 300, vB = cam.y + viewH() + 200;
     const drawables = [];
-    obstacles.forEach(o => {
-        if (o.x < viewLeft || o.x > viewRight || o.y < viewTop || o.y > viewBottom) return;
-        drawables.push({ kind: 'obstacle', ref: o, y: o.y });
-    });
-    bushes.forEach(b => {
-        if (b.x < viewLeft || b.x > viewRight || b.y < viewTop || b.y > viewBottom) return;
-        drawables.push({ kind: 'bush', ref: b, y: b.y });
-    });
-    traps.forEach(t => {
-        if (t.x < viewLeft || t.x > viewRight || t.y < viewTop || t.y > viewBottom) return;
-        drawables.push({ kind: 'trap', ref: t, y: -1000000 });
-    });
-    wolves.forEach(w => {
-        if (w.x < viewLeft || w.x > viewRight || w.y < viewTop || w.y > viewBottom) return;
-        drawables.push({ kind: 'wolf', ref: w, y: w.y });
-    });
-    drawables.push({ kind: 'hunter',   ref: hunter,   y: hunter.y });
+    obstacles.forEach(o => { if (o.x < vL || o.x > vR || o.y < vT || o.y > vB) return; drawables.push({ kind: 'obstacle', ref: o, y: o.y }); });
+    bushes.forEach(b => { if (b.x < vL || b.x > vR || b.y < vT || b.y > vB) return; drawables.push({ kind: 'bush', ref: b, y: b.y }); });
+    traps.forEach(t => { if (t.x < vL || t.x > vR || t.y < vT || t.y > vB) return; drawables.push({ kind: 'trap', ref: t, y: -1000000 }); });
+    wolves.forEach(w => { if (w.x < vL || w.x > vR || w.y < vT || w.y > vB) return; drawables.push({ kind: 'wolf', ref: w, y: w.y }); });
+    drawables.push({ kind: 'hunter', ref: hunter, y: hunter.y });
     drawables.push({ kind: 'hedgehog', ref: hedgehog, y: hedgehog.y });
     drawables.push({ kind: 'campfire', ref: campfire, y: campfire.y });
     drawables.sort((a, b) => a.y - b.y);
@@ -1822,31 +1557,24 @@ function draw() {
     ctx.save();
     ctx.scale(ZOOM, ZOOM);
     ctx.translate(-cam.x, -cam.y);
-
     drawables.forEach(d => {
         if (d.kind === 'obstacle') {
             const o = d.ref;
-            const scale = o.scale !== undefined ? o.scale : depthScale(o.y);
-            const offY = o.offY !== undefined ? o.offY : depthOffsetY(o.y);
+            const sc = o.scale !== undefined ? o.scale : depthScale(o.y);
+            const oy = o.offY !== undefined ? o.offY : depthOffsetY(o.y);
             if (o.type === 'tree') {
                 const alpha = treeAlpha(o);
-                const treeW = o.r * 8 * scale;
-                drawTreeBottom(o, o.y + offY, treeW, alpha);
+                const treeW = o.r * 8 * sc;
+                drawTreeBottom(o, o.y + oy, treeW, alpha);
             } else {
-                drawSprite('rock', o.x, o.y + offY, o.r * 2.1 * scale);
+                drawSprite('rock', o.x, o.y + oy, o.r * 2.1 * sc);
             }
         }
-        else if (d.kind === 'bush') {
-            const b = d.ref;
-            drawSprite('bush', b.x, b.y, b.r * 2.3);
-        }
+        else if (d.kind === 'bush') { const b = d.ref; drawSprite('bush', b.x, b.y, b.r * 2.3); }
         else if (d.kind === 'trap') {
             const trap = d.ref;
             drawSprite('trap', trap.x, trap.y, trap.r * 2.1);
-            if (!trap.active) {
-                ctx.beginPath(); ctx.arc(trap.x, trap.y, trap.r, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(50, 35, 18, 0.55)'; ctx.fill();
-            }
+            if (!trap.active) { ctx.beginPath(); ctx.arc(trap.x, trap.y, trap.r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(50,35,18,0.55)'; ctx.fill(); }
             ctx.fillStyle = trap.active ? '#d4b070' : '#b09060';
             ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
             ctx.fillText(trap.active ? 'готово' : (Math.min(TRAP_RELOAD_KILLS, killsSinceReload) + '/' + TRAP_RELOAD_KILLS), trap.x, trap.y + 5);
@@ -1862,22 +1590,20 @@ function draw() {
         const alpha = h.life < 3 ? (h.life / 3) * 0.8 + 0.2 : 1;
         const color = h.type === 'hedgehog' ? '#ff5577' : '#ffcc66';
         const outline = h.type === 'hedgehog' ? '#ffdde3' : '#fff1c8';
-        ctx.fillStyle = h.type === 'hedgehog' ? 'rgba(255, 85, 119, 0.25)' : 'rgba(255, 204, 102, 0.25)';
+        ctx.fillStyle = h.type === 'hedgehog' ? 'rgba(255,85,119,0.25)' : 'rgba(255,204,102,0.25)';
         ctx.beginPath(); ctx.arc(h.x, h.y + bob, 18, 0, Math.PI * 2); ctx.fill();
         drawHeart(h.x, h.y + bob, 9, color, outline, alpha);
     });
-    deathFx.forEach(fx => {
-        fx.parts.forEach(p => {
-            const a = Math.max(0, p.life / p.maxLife);
-            ctx.fillStyle = p.color + (a * 0.9) + ')';
-            ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); ctx.fill();
-        });
-    });
+    deathFx.forEach(fx => { fx.parts.forEach(p => {
+        const a = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color + (a * 0.9) + ')';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); ctx.fill();
+    }); });
     fireParticles.forEach(p => {
         const a = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = `hsla(${p.hue}, 100%, 60%, ${a * 0.9})`;
+        ctx.fillStyle = `hsla(${p.hue},100%,60%,${a * 0.9})`;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = `hsla(${p.hue}, 100%, 55%, ${a * 0.25})`;
+        ctx.fillStyle = `hsla(${p.hue},100%,55%,${a * 0.25})`;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a * 2.5, 0, Math.PI * 2); ctx.fill();
     });
     bullets.forEach(b => {
@@ -1885,28 +1611,28 @@ function draw() {
             for (let i = 0; i < b.trail.length - 1; i++) {
                 const t = b.trail[i], t2 = b.trail[i + 1];
                 const a = (i / b.trail.length) * 0.7;
-                ctx.strokeStyle = `rgba(255, 230, 120, ${a})`;
+                ctx.strokeStyle = `rgba(255,230,120,${a})`;
                 ctx.lineWidth = 1 + (i / b.trail.length) * 2;
                 ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(t2.x, t2.y); ctx.stroke();
             }
         }
-        ctx.fillStyle = 'rgba(255, 250, 180, 0.95)';
+        ctx.fillStyle = 'rgba(255,250,180,0.95)';
         ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 180, 60, 0.5)';
+        ctx.fillStyle = 'rgba(255,180,60,0.5)';
         ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2); ctx.fill();
     });
     sparks.forEach(s => {
         const a = s.ttl / s.maxTtl;
-        ctx.fillStyle = 'rgba(255, 220, 100, ' + a + ')';
+        ctx.fillStyle = 'rgba(255,220,100,' + a + ')';
         ctx.beginPath(); ctx.arc(s.x, s.y, 4 + (1 - a) * 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 120, 40, ' + (a * 0.7) + ')';
+        ctx.fillStyle = 'rgba(255,120,40,' + (a * 0.7) + ')';
         ctx.beginPath(); ctx.arc(s.x, s.y, 2 + (1 - a) * 4, 0, Math.PI * 2); ctx.fill();
     });
     if (mouseScreen && gameState === 'playing') {
         const ttx = mouseScreen.x / ZOOM + cam.x, tty = mouseScreen.y / ZOOM + cam.y;
         if (Math.hypot(ttx - hedgehog.x, tty - hedgehog.y) > 8) {
             ctx.beginPath(); ctx.arc(ttx, tty, 4, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 200, 100, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,200,100,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
         }
     }
     const time = performance.now() / 1000;
@@ -1915,28 +1641,27 @@ function draw() {
         const fy = f.y + Math.cos(time * f.speed * 0.7 + f.phase) * 18;
         if (fx < cam.x - 50 || fx > cam.x + viewW() + 50 || fy < cam.y - 50 || fy > cam.y + viewH() + 50) return;
         const alpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * 2.5 + f.phase));
-        ctx.fillStyle = `rgba(255, 200, 60, ${alpha * 0.25})`;
+        ctx.fillStyle = `rgba(255,200,60,${alpha * 0.25})`;
         ctx.beginPath(); ctx.arc(fx, fy, f.radius * 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = `rgba(255, 240, 150, ${alpha})`;
+        ctx.fillStyle = `rgba(255,240,150,${alpha})`;
         ctx.beginPath(); ctx.arc(fx, fy, f.radius, 0, Math.PI * 2); ctx.fill();
     });
-
     ctx.restore();
 
     const cx = (campfire.x - cam.x) * ZOOM, cy = (campfire.y - cam.y) * ZOOM;
     const litR = 200 * ZOOM, darkR = 550 * ZOOM;
     const darkGrad = ctx.createRadialGradient(cx, cy, litR, cx, cy, darkR);
-    darkGrad.addColorStop(0, 'rgba(5, 10, 25, 0)');
-    darkGrad.addColorStop(0.4, 'rgba(4, 8, 20, 0.55)');
-    darkGrad.addColorStop(0.75, 'rgba(2, 4, 12, 0.9)');
-    darkGrad.addColorStop(1, 'rgba(0, 0, 0, 1)');
+    darkGrad.addColorStop(0, 'rgba(5,10,25,0)');
+    darkGrad.addColorStop(0.4, 'rgba(4,8,20,0.55)');
+    darkGrad.addColorStop(0.75, 'rgba(2,4,12,0.9)');
+    darkGrad.addColorStop(1, 'rgba(0,0,0,1)');
     ctx.fillStyle = darkGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const hx = (hedgehog.x - cam.x) * ZOOM, hy = (hedgehog.y - cam.y) * ZOOM;
     const hGrad = ctx.createRadialGradient(hx, hy, 0, hx, hy, 300 * (ZOOM / 2.2));
-    hGrad.addColorStop(0, 'rgba(255, 220, 150, 0.32)');
-    hGrad.addColorStop(0.5, 'rgba(255, 220, 150, 0.12)');
-    hGrad.addColorStop(1, 'rgba(255, 220, 150, 0)');
+    hGrad.addColorStop(0, 'rgba(255,220,150,0.32)');
+    hGrad.addColorStop(0.5, 'rgba(255,220,150,0.12)');
+    hGrad.addColorStop(1, 'rgba(255,220,150,0)');
     ctx.fillStyle = hGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.save();
@@ -1945,11 +1670,10 @@ function draw() {
     ctx.globalAlpha = 0.15;
     obstacles.forEach(o => {
         if (o.type !== 'tree') return;
-        if (o.x < viewLeft || o.x > viewRight || o.y < viewTop || o.y > viewBottom) return;
-        const scale = o.scale !== undefined ? o.scale : depthScale(o.y);
-        const offY = o.offY !== undefined ? o.offY : depthOffsetY(o.y);
-        const treeW = o.r * 8 * scale;
-        drawTreeBottom(o, o.y + offY, treeW);
+        if (o.x < vL || o.x > vR || o.y < vT || o.y > vB) return;
+        const sc = o.scale !== undefined ? o.scale : depthScale(o.y);
+        const oy = o.offY !== undefined ? o.offY : depthOffsetY(o.y);
+        drawTreeBottom(o, o.y + oy, o.r * 8 * sc);
     });
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -1959,13 +1683,13 @@ function draw() {
     ctx.translate(-cam.x, -cam.y);
     wolves.forEach(w => {
         if (w.state === 'dying') return;
-        if (w.x < viewLeft || w.x > viewRight || w.y < viewTop || w.y > viewBottom) return;
+        if (w.x < vL || w.x > vR || w.y < vT || w.y > vB) return;
         if (!isWolfVisible(w) && w.state !== 'flee') drawWolfEyes(w);
     });
     ctx.restore();
 
     if (damageFlash > 0) {
-        ctx.fillStyle = `rgba(180, 20, 20, ${damageFlash * 0.5})`;
+        ctx.fillStyle = `rgba(180,20,20,${damageFlash * 0.5})`;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
@@ -1995,19 +1719,15 @@ function drawIntroFrame() {
 
     const logoReady = introLogo.complete && introLogo.naturalWidth;
 
-    // Соотношения сторон (высота / ширина)
+    const topPad    = canvas.height * 0.04;
+    const bottomPad = canvas.height * 0.30;
+    const availH    = canvas.height - topPad - bottomPad;
+    const maxW      = canvas.width * 0.82;
+
     const aspectLogo  = logoReady ? introLogo.naturalHeight / introLogo.naturalWidth : 0;
     const aspectFrame = img.naturalHeight / img.naturalWidth;
     const totalAspect = aspectLogo + aspectFrame;
 
-    // Отступы: сверху немного, снизу — под кнопки СТАРТ / ПЕРЕЙТИ НА САЙТ
-    const topPad    = canvas.height * 0.04;
-    const bottomPad = canvas.height * 0.32;
-    const availH    = canvas.height - topPad - bottomPad;
-    const maxW      = canvas.width  * 0.85;
-
-    // Ширина блока: вписываем в доступную высоту и ограничиваем шириной экрана.
-    // Нижняя граница — чтобы на очень маленьких экранах блок не был крошечным.
     let W = Math.min(maxW, availH / totalAspect);
     W = Math.max(W, Math.min(canvas.width * 0.5, 260));
 
@@ -2018,65 +1738,17 @@ function drawIntroFrame() {
     const x = (canvas.width - W) / 2;
     const y = topPad + Math.max(0, (availH - totalH) / 2);
 
-    // Мягкое свечение за всем блоком — чтобы композиция смотрелась единой
-    ctx.save();
-    ctx.shadowColor = 'rgba(255, 190, 90, 0.18)';
-    ctx.shadowBlur  = Math.round(canvas.width * 0.03);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - 2, y - 2, W + 4, totalH + 4);
-    ctx.restore();
-
-    // Логотип
-    if (logoReady) {
-        ctx.drawImage(introLogo, x, y, W, logoH);
-    }
-
-    // Окно с кадрами — вплотную под логотипом
+    if (logoReady) ctx.drawImage(introLogo, x, y, W, logoH);
     ctx.drawImage(img, x, y + logoH, W, frameH);
 
-    // Тонкая рамка только по бокам и низу — стык остаётся чистым
-    ctx.strokeStyle = 'rgba(139, 90, 43, 0.55)';
+    ctx.strokeStyle = 'rgba(139,90,43,0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x,         y + logoH);
-    ctx.lineTo(x,         y + totalH);
-    ctx.lineTo(x + W,     y + totalH);
-    ctx.lineTo(x + W,     y + logoH);
+    ctx.moveTo(x,        y + logoH);
+    ctx.lineTo(x,        y + totalH);
+    ctx.lineTo(x + W,    y + totalH);
+    ctx.lineTo(x + W,    y + logoH);
     ctx.stroke();
-}
-
-    // ★ Пропорции: окно заставки + логотип сверху
-    const boxW = canvas.width  * 0.65;
-    const boxH = canvas.height * 0.42;
-
-    const logoReady = introLogo.complete && introLogo.naturalWidth;
-    const logoW = logoReady ? Math.min(boxW * 0.85, canvas.width * 0.55) : 0;
-    const logoH = logoReady ? logoW * (introLogo.naturalHeight / introLogo.naturalWidth) : 0;
-    const gap   = logoReady ? canvas.height * 0.03 : 0;
-
-    const totalH = logoH + gap + boxH;
-    const startY = (canvas.height - totalH) / 2;
-
-    // Логотип
-    if (logoReady) {
-        const logoX = (canvas.width - logoW) / 2;
-        ctx.drawImage(introLogo, logoX, startY, logoW, logoH);
-    }
-
-    // Окно с кадрами заставки
-    const boxX = (canvas.width - boxW) / 2;
-    const boxY = startY + logoH + gap;
-
-    const iw = img.naturalWidth, ih = img.naturalHeight;
-    const sc = Math.min(boxW / iw, boxH / ih);
-    const w = iw * sc, h = ih * sc;
-    const x = boxX + (boxW - w) / 2;
-    const y = boxY + (boxH - h) / 2;
-
-    ctx.drawImage(img, x, y, w, h);
-    ctx.strokeStyle = 'rgba(139, 90, 43, 0.6)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
 }
 
 function gameLoop(t) {
@@ -2086,13 +1758,11 @@ function gameLoop(t) {
 
     if (gameState === 'intro') {
         introAccum += dt;
-        const frameDur = 1 / INTRO_FPS;
-        while (introAccum >= frameDur) {
-            introAccum -= frameDur;
+        const fd = 1 / INTRO_FPS;
+        while (introAccum >= fd) {
+            introAccum -= fd;
             const next = (introCurrentFrame + 1) % INTRO_FRAME_COUNT;
-            if (introFrames[next] && introFrames[next].complete && introFrames[next].naturalWidth) {
-                introCurrentFrame = next;
-            }
+            if (introFrames[next] && introFrames[next].complete && introFrames[next].naturalWidth) introCurrentFrame = next;
         }
         drawIntroFrame();
         requestAnimationFrame(gameLoop);
@@ -2110,7 +1780,6 @@ function gameLoop(t) {
         updateHearts(dt);
         updateDeathFx(dt);
         updateSparks(dt);
-
         hunterVoiceTimer += dt;
         if (hunterVoiceTimer > HUNTER_VOICE_INTERVAL) {
             hunterVoiceTimer = 0;
@@ -2121,14 +1790,11 @@ function gameLoop(t) {
             }
             if (hasThreat) tryHunterVoice();
         }
-
         if (breakTimer > 0) {
             const prev = breakTimer;
             breakTimer -= dt;
             if (breakTimer < 0) breakTimer = 0;
-            if (prev > 0 && breakTimer === 0) {
-                playSfx('wolf_houl', 0.6);
-            }
+            if (prev > 0 && breakTimer === 0) playSfx('wolf_houl', 0.6);
         } else {
             spawnTimer += dt;
             if (spawnTimer > getSpawnInterval()) {
