@@ -2000,7 +2000,7 @@ function drawIntroFrame() {
     const logoReady = introLogo.complete && introLogo.naturalWidth;
     const logoW = logoReady ? Math.min(boxW * 0.85, canvas.width * 0.55) : 0;
     const logoH = logoReady ? logoW * (introLogo.naturalHeight / introLogo.naturalWidth) : 0;
-    const gap   = logoReady ? canvas.height * 0.03 : 0;
+    const gap   = logoReady ? canvas.height * 0.01 : 0;
 
     const totalH = logoH + gap + boxH;
     const startY = (canvas.height - totalH) / 2;
