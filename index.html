@@ -188,10 +188,10 @@ const HUNTER_TARGET_CONE = 70 * Math.PI / 180;
 const WOLF_POST_BITE_WAIT = 5;
 const WOLF_GROWL_RADIUS = 380;
 const WOLF_GROWL_COOLDOWN = 3.0;
-const HUNTER_VOICE_INTERVAL = 8;
+
 const HUNTER_VOICE_COUNT = 11;
-const HUNTER_VOICE_RELOAD_COOLDOWN = 12;
-const HUNTER_VOICE_RELOAD_CHANCE = 0.40;
+const VOICE_PAUSE_BETWEEN = 0.4;
+
 const BULLET_SPEED = 900;
 const BULLET_LIFE  = 1.2;
 const FIRE_PARTICLES_PER_SEC = 18;
@@ -204,6 +204,7 @@ const ROT_OFFSET_HEDGEHOG = -Math.PI / 2;
 const ROT_OFFSET_WOLF     = -Math.PI / 2;
 const ROT_OFFSET_HUNTER   = -Math.PI / 2;
 const WIN_KILLS = 25;
+
 const DEPTH_SCALE_MIN = 0.85;
 const DEPTH_SCALE_MAX = 1.15;
 const DEPTH_OFFSET_MAX = 20;
@@ -214,9 +215,11 @@ const CLEARING_RY_RATIO = 1;
 const TREE_ALPHA_NEAR = 100;
 const TREE_ALPHA_FAR = 350;
 const TREE_ALPHA_MIN = 0.25;
+
 const HEDGEHOG_ANIM_FPS = 9;
 const WOLF_ANIM_FPS = 9;
 const HUNTER_SHOOT_FPS = 12;
+
 const INTRO_FRAME_COUNT = 22;
 const INTRO_FPS = 5.5;
 const INTRO_PATH = 'https://yiakfus.github.io/wood/asset/';
@@ -224,19 +227,16 @@ const INTRO_PREFIX = 'intro_';
 const INTRO_EXT = '.jpg';
 
 const introFrames = [];
-let introLoaded = 0;
 let introCurrentFrame = 0;
 let introAccum = 0;
 
 for (let i = 1; i <= INTRO_FRAME_COUNT; i++) {
     const img = new Image();
     img.src = INTRO_PATH + INTRO_PREFIX + String(i).padStart(2, '0') + INTRO_EXT;
-    img.onload  = () => { introLoaded++; };
     img.onerror = () => { console.error('✗ intro fail', img.src); };
     introFrames.push(img);
 }
 
-// ★ Логотип
 const introLogo = new Image();
 introLogo.src = INTRO_PATH + 'logo.png';
 introLogo.onload  = () => console.log('✓ logo');
@@ -283,9 +283,10 @@ let lastGrowlTime = 0;
 let audioMuted = false;
 let masterGain = null;
 let lastProximityGrowlTime = 0;
-let lastHunterVoiceTime = 0;
-let lastHunterVoiceReloadTime = 0;
-let hunterVoiceTimer = 0;
+
+let spokenVoices = new Set();
+let lastVoiceKey = null;
+let voiceEndTime = 0;
 
 const SFX_VOLUME = 0.6;
 const AMBIENT_VOLUME = 0.25;
@@ -374,25 +375,53 @@ function tryPlayGrowl() {
     }
 }
 
-function tryHunterVoice() {
-    const now = performance.now() / 1000;
-    if (now - lastHunterVoiceTime < HUNTER_VOICE_INTERVAL * 0.7) return;
-    const n = 1 + Math.floor(Math.random() * HUNTER_VOICE_COUNT);
-    const num = String(n).padStart(2, '0');
-    const key = 'hunter_voice_' + num;
-    if (!audioBuffers[key]) return;
-    lastHunterVoiceTime = now;
-    playSfx(key, HUNTER_VOICE_VOLUME);
+function pickUnspokenVoice() {
+    let available = [];
+    for (let i = 1; i <= HUNTER_VOICE_COUNT; i++) {
+        const key = 'hunter_voice_' + String(i).padStart(2, '0');
+        if (!spokenVoices.has(key) && audioBuffers[key] && key !== lastVoiceKey) available.push(key);
+    }
+    if (available.length === 0) {
+        spokenVoices.clear();
+        for (let i = 1; i <= HUNTER_VOICE_COUNT; i++) {
+            const key = 'hunter_voice_' + String(i).padStart(2, '0');
+            if (audioBuffers[key] && key !== lastVoiceKey) available.push(key);
+        }
+    }
+    if (available.length === 0) {
+        for (let i = 1; i <= HUNTER_VOICE_COUNT; i++) {
+            const key = 'hunter_voice_' + String(i).padStart(2, '0');
+            if (audioBuffers[key]) available.push(key);
+        }
+    }
+    if (available.length === 0) return null;
+    const chosen = available[Math.floor(Math.random() * available.length)];
+    lastVoiceKey = chosen;
+    return chosen;
 }
 
-function tryHunterVoiceReload() {
-    const now = performance.now() / 1000;
-    if (now - lastHunterVoiceReloadTime < HUNTER_VOICE_RELOAD_COOLDOWN) return;
-    if (Math.random() > HUNTER_VOICE_RELOAD_CHANCE) return;
-    if (!audioBuffers.hunter_voice_reload) return;
-    lastHunterVoiceReloadTime = now;
-    lastHunterVoiceTime = now;
-    playSfx('hunter_voice_reload', HUNTER_VOICE_VOLUME);
+function enqueueVoiceReloadAndPhrases() {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    let cursor = Math.max(now, voiceEndTime);
+
+    if (audioBuffers.hunter_voice_reload) {
+        const dur = audioBuffers.hunter_voice_reload.duration;
+        playSfx('hunter_voice_reload', HUNTER_VOICE_VOLUME, cursor - now);
+        cursor += dur + VOICE_PAUSE_BETWEEN;
+    }
+
+    const count = 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < count; i++) {
+        const key = pickUnspokenVoice();
+        if (!key) break;
+        spokenVoices.add(key);
+        const dur = audioBuffers[key].duration;
+        playSfx(key, HUNTER_VOICE_VOLUME, cursor - now);
+        cursor += dur + VOICE_PAUSE_BETWEEN;
+    }
+
+    voiceEndTime = cursor;
 }
 
 document.addEventListener('click', e => {
@@ -993,7 +1022,10 @@ function startGame(diffKey) {
     spawnTimer = D.spawnInterval - INITIAL_DELAY;
     kills = 0; killsSinceReload = 0; killsSinceBreak = 0; breakTimer = 0;
     breakCount = 0; hedgehogWasHidden = false; mouseScreen = null; winShown = false;
-    hunterVoiceTimer = 0; lastHunterVoiceTime = 0; lastHunterVoiceReloadTime = 0; lastProximityGrowlTime = 0;
+    lastProximityGrowlTime = 0;
+    spokenVoices.clear();
+    lastVoiceKey = null;
+    voiceEndTime = 0;
     generateWorld();
     traps.forEach(t => { t.active = true; });
     if (!grassCanvas || grassCanvas.width !== WORLD_W) buildGrassCanvas();
@@ -1428,7 +1460,7 @@ function updateHunter(dt) {
             else fireBullet(hunter.target);
             ammo = 0; reloadTimer = RELOAD_TIME;
             hunterShooting = true; hunterFrame = 0; hunterAnimTime = 0;
-            tryHunterVoiceReload();
+            enqueueVoiceReloadAndPhrases();
         }
     }
     hunterDir = angleToDir(hunter.angle);
@@ -1718,7 +1750,6 @@ function drawIntroFrame() {
     }
 
     const logoReady = introLogo.complete && introLogo.naturalWidth;
-
     const topPad    = canvas.height * 0.04;
     const bottomPad = canvas.height * 0.30;
     const availH    = canvas.height - topPad - bottomPad;
@@ -1780,16 +1811,6 @@ function gameLoop(t) {
         updateHearts(dt);
         updateDeathFx(dt);
         updateSparks(dt);
-        hunterVoiceTimer += dt;
-        if (hunterVoiceTimer > HUNTER_VOICE_INTERVAL) {
-            hunterVoiceTimer = 0;
-            let hasThreat = false;
-            for (const w of wolves) {
-                if (w.state === 'dying' || w.state === 'flee') continue;
-                if (dist(w, hunter) < 500) { hasThreat = true; break; }
-            }
-            if (hasThreat) tryHunterVoice();
-        }
         if (breakTimer > 0) {
             const prev = breakTimer;
             breakTimer -= dt;
