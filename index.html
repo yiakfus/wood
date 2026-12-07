@@ -269,7 +269,14 @@ const AUDIO_FILES = {
     hunter_voice_01:  AUDIO_BASE + 'hunter_voice_01.mp3',
     hunter_voice_02:  AUDIO_BASE + 'hunter_voice_02.mp3',
     hunter_voice_03:  AUDIO_BASE + 'hunter_voice_03.mp3',
-    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_04.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_reload.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_05.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_06.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_07.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_08.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_09.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_10.mp3'
+    hunter_voice_04:  AUDIO_BASE + 'hunter_voice_11.mp3'
 };
 
 let audioCtx = null;
@@ -375,7 +382,7 @@ function tryPlayGrowl() {
     }
 }
 
-// ★ Случайная фраза охотника 1–3
+// ★ Случайная фраза охотника 1–11
 function tryHunterVoice() {
     const now = performance.now() / 1000;
     if (now - lastHunterVoiceTime < HUNTER_VOICE_INTERVAL * 0.7) return;
@@ -389,12 +396,12 @@ function tryHunterVoice() {
 // ★ Фраза охотника при перезарядке (04) — иногда
 function tryHunterVoice04() {
     const now = performance.now() / 1000;
-    if (now - lastHunterVoice04Time < HUNTER_VOICE_04_COOLDOWN) return;
-    if (Math.random() > HUNTER_VOICE_04_CHANCE) return;
-    if (!audioBuffers.hunter_voice_04) return;
-    lastHunterVoice04Time = now;
+    if (now - lastHunterVoice04Time < HUNTER_VOICE_reload_COOLDOWN) return;
+    if (Math.random() > HUNTER_VOICE_reload_CHANCE) return;
+    if (!audioBuffers.hunter_voice_reload) return;
+    lastHunterVoicereloadTime = now;
     lastHunterVoiceTime = now;
-    playSfx('hunter_voice_04', HUNTER_VOICE_VOLUME);
+    playSfx('hunter_voice_reload', HUNTER_VOICE_VOLUME);
 }
 
 document.addEventListener('click', e => {
