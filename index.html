@@ -29,15 +29,15 @@ canvas { display: block; background: #050a07; touch-action: none; }
 #break-status { display: none; color: #ffcc66; font-weight: bold; }
 #difficulty { color: #ff9966; }
 #buttons { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-#pause-btn, #mute-btn {
+#pause-btn, #mute-btn, #music-btn {
     display: block; min-height: 44px; padding: 10px 18px;
     background: #3a5a40; color: #fff; border: 2px solid #8b5a2b;
     font-family: monospace; font-size: clamp(12px, 2.8vw, 14px);
     font-weight: bold; cursor: pointer; border-radius: 4px;
     letter-spacing: 1px; touch-action: manipulation;
 }
-#pause-btn:active, #mute-btn:active { background: #4a6a50; }
-#mute-btn { background: #2d3a32; border-color: #5a7a60; }
+#pause-btn:active, #mute-btn:active, #music-btn:active { background: #4a6a50; }
+#mute-btn, #music-btn { background: #2d3a32; border-color: #5a7a60; }
 #overlay {
     position: fixed; inset: 0; display: flex; flex-direction: column;
     justify-content: center; align-items: center;
@@ -118,6 +118,7 @@ canvas { display: block; background: #050a07; touch-action: none; }
     <div id="buttons">
         <button id="pause-btn">⏸ Пауза</button>
         <button id="mute-btn">🔊 Звук</button>
+        <button id="music-btn">🎵 Музыка</button>
     </div>
 </div>
 
@@ -266,6 +267,7 @@ const AUDIO_FILES = {
     win:                 AUDIO_BASE + 'win.mp3',
     lose:                AUDIO_BASE + 'lose.mp3',
     ambient:             AUDIO_BASE + 'ambient.mp3',
+    music:               AUDIO_BASE + 'music.mp3',
     click:               AUDIO_BASE + 'click.mp3',
     hunter_voice_01:     AUDIO_BASE + 'hunter_voice_01.mp3',
     hunter_voice_02:     AUDIO_BASE + 'hunter_voice_02.mp3',
@@ -285,6 +287,8 @@ let audioCtx = null;
 let audioBuffers = {};
 let audioUnlocked = false;
 let ambientSource = null;
+let musicSource = null;
+let musicMuted = false;
 let lastGrowlTime = 0;
 let audioMuted = false;
 let masterGain = null;
@@ -316,6 +320,7 @@ let hunterFaceAnimTime = 0;
 
 const SFX_VOLUME = 0.6;
 const AMBIENT_VOLUME = 0.25;
+const MUSIC_VOLUME = 0.35;
 const CLICK_VOLUME = 0.5;
 const HUNTER_VOICE_VOLUME = 0.7;
 
@@ -337,6 +342,7 @@ async function loadAudioBuffers() {
     results.forEach(([k, b]) => { if (b) audioBuffers[k] = b; });
     console.log('✓ audio loaded:', Object.keys(audioBuffers).length, '/', entries.length);
     startAmbient();
+    startMusic();
 }
 
 function unlockAudioAndLoad() {
@@ -390,6 +396,29 @@ function stopAmbient() {
     if (ambientSource) {
         try { ambientSource.stop(); } catch(e){}
         ambientSource = null;
+    }
+}
+
+function startMusic() {
+    if (!audioCtx || !audioBuffers.music || musicSource) return;
+    if (musicMuted) return;
+    try {
+        const src = audioCtx.createBufferSource();
+        const gain = audioCtx.createGain();
+        src.buffer = audioBuffers.music;
+        src.loop = true;
+        gain.gain.value = MUSIC_VOLUME;
+        src.connect(gain).connect(masterGain || audioCtx.destination);
+        src.start(0);
+        musicSource = src;
+        console.log('✓ music started');
+    } catch (e) {}
+}
+
+function stopMusic() {
+    if (musicSource) {
+        try { musicSource.stop(); } catch(e){}
+        musicSource = null;
     }
 }
 
@@ -1032,6 +1061,14 @@ muteBtn.addEventListener('click', () => {
     if (masterGain) masterGain.gain.value = audioMuted ? 0 : 1;
     muteBtn.textContent = audioMuted ? '🔇 Звук' : '🔊 Звук';
     if (!audioMuted) startAmbient();
+});
+
+const musicBtn = document.getElementById('music-btn');
+musicBtn.addEventListener('click', () => {
+    musicMuted = !musicMuted;
+    musicBtn.textContent = musicMuted ? '🚫 Музыка' : '🎵 Музыка';
+    if (musicMuted) stopMusic();
+    else startMusic();
 });
 
 introStartBtn.addEventListener('click', () => {
