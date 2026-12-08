@@ -243,6 +243,11 @@ introLogo.src = INTRO_PATH + 'logo.png';
 introLogo.onload  = () => console.log('✓ logo');
 introLogo.onerror = () => console.error('✗ logo fail:', introLogo.src);
 
+const hunterVoiceFace = new Image();
+hunterVoiceFace.src = 'https://yiakfus.github.io/wood/asset/sprites/hunter_voice.png';
+hunterVoiceFace.onload  = () => console.log('✓ voice face');
+hunterVoiceFace.onerror = () => console.error('✗ voice face fail:', hunterVoiceFace.src);
+
 // ============================================================
 // АУДИО
 // ============================================================
@@ -288,6 +293,26 @@ let lastProximityGrowlTime = 0;
 let spokenVoices = new Set();
 let lastVoiceKey = null;
 let voiceEndTime = 0;
+
+const VOICE_TEXTS = {
+    hunter_voice_01: '«Что, все решили собраться?!»',
+    hunter_voice_02: '«А ну, давай, подходи по одному!»',
+    hunter_voice_03: '«Ну да, ну да, как же!»',
+    hunter_voice_04: '«Мне нужна перезарядка! Подожди немного!»',
+    hunter_voice_05: '«13 декабря будет премьера комикса!»',
+    hunter_voice_06: '«Ты комикс читал вообще?!»',
+    hunter_voice_07: '«Это я Сергей Петрович Лисицын!»',
+    hunter_voice_08: '«Осторожней, Господин Ёж!»',
+    hunter_voice_09: '«Попрятались что ли?!»',
+    hunter_voice_10: '«Не так-то это и просто!»',
+    hunter_voice_11: '«Ох уж эта тайга!»',
+    hunter_voice_reload: '«Мне нужна перезарядка! Подожди немного!»'
+};
+
+let voiceQueue = [];
+let activeVoiceText = null;
+let hunterFaceFrame = 0;
+let hunterFaceAnimTime = 0;
 
 const SFX_VOLUME = 0.6;
 const AMBIENT_VOLUME = 0.25;
@@ -404,12 +429,17 @@ function pickUnspokenVoice() {
 function enqueueVoiceReloadAndPhrases() {
     if (!audioCtx) return;
     const now = audioCtx.currentTime;
+    const nowMs = performance.now();
     let cursor = Math.max(now, voiceEndTime);
 
-    // Reload-фраза — с шансом 30%
     if (Math.random() < HUNTER_VOICE_RELOAD_CHANCE && audioBuffers.hunter_voice_reload) {
         const dur = audioBuffers.hunter_voice_reload.duration;
         playSfx('hunter_voice_reload', HUNTER_VOICE_VOLUME, cursor - now);
+        voiceQueue.push({
+            text: VOICE_TEXTS.hunter_voice_reload,
+            startMs: nowMs + (cursor - now) * 1000,
+            endMs:   nowMs + (cursor - now + dur) * 1000 + 300
+        });
         cursor += dur + VOICE_PAUSE_BETWEEN;
     }
 
@@ -420,6 +450,11 @@ function enqueueVoiceReloadAndPhrases() {
         spokenVoices.add(key);
         const dur = audioBuffers[key].duration;
         playSfx(key, HUNTER_VOICE_VOLUME, cursor - now);
+        voiceQueue.push({
+            text: VOICE_TEXTS[key],
+            startMs: nowMs + (cursor - now) * 1000,
+            endMs:   nowMs + (cursor - now + dur) * 1000 + 300
+        });
         cursor += dur + VOICE_PAUSE_BETWEEN;
     }
 
@@ -1028,6 +1063,10 @@ function startGame(diffKey) {
     spokenVoices.clear();
     lastVoiceKey = null;
     voiceEndTime = 0;
+    voiceQueue = [];
+    activeVoiceText = null;
+    hunterFaceFrame = 0;
+    hunterFaceAnimTime = 0;
     generateWorld();
     traps.forEach(t => { t.active = true; });
     if (!grassCanvas || grassCanvas.width !== WORLD_W) buildGrassCanvas();
@@ -1736,6 +1775,96 @@ function draw() {
         breakStatus.style.display = 'block';
         breakTimeEl.textContent = breakTimer.toFixed(1);
     } else breakStatus.style.display = 'none';
+
+    if (gameState === 'playing' && activeVoiceText) {
+        drawVoiceBox(activeVoiceText);
+    }
+}
+
+function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+function wrapText(text, maxWidth) {
+    const words = text.split(' ');
+    const out = [];
+    let cur = '';
+    for (const w of words) {
+        const test = cur ? cur + ' ' + w : w;
+        if (ctx.measureText(test).width > maxWidth && cur) {
+            out.push(cur);
+            cur = w;
+        } else {
+            cur = test;
+        }
+    }
+    if (cur) out.push(cur);
+    return out;
+}
+
+function drawVoiceBox(text) {
+    const pad = 12;
+    const margin = 12;
+    const maxW = Math.min(canvas.width - margin * 2, 800);
+    const boxX = (canvas.width - maxW) / 2;
+    const boxH = Math.max(90, Math.min(140, canvas.height * 0.15));
+    const boxY = canvas.height - boxH - margin;
+
+    const faceSize = boxH - pad * 2;
+    const faceX = boxX + maxW - pad - faceSize;
+    const faceY = boxY + pad;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 20, 15, 0.92)';
+    ctx.strokeStyle = 'rgba(139, 90, 43, 0.8)';
+    ctx.lineWidth = 2;
+    roundRect(boxX, boxY, maxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    if (hunterVoiceFace.complete && hunterVoiceFace.naturalWidth) {
+        const fw = hunterVoiceFace.naturalWidth / 4;
+        const fh = hunterVoiceFace.naturalHeight;
+        ctx.drawImage(hunterVoiceFace, hunterFaceFrame * fw, 0, fw, fh, faceX, faceY, faceSize, faceSize);
+    }
+
+    const textPad = 16;
+    const textX = boxX + textPad;
+    const textMaxW = faceX - textX - textPad;
+    const maxTextH = boxH - pad * 2;
+
+    let fontSize = Math.min(22, Math.max(13, Math.floor(boxH * 0.18)));
+    let lines = [];
+    while (fontSize >= 11) {
+        ctx.font = 'bold ' + fontSize + 'px monospace';
+        lines = wrapText(text, textMaxW);
+        if (lines.length * fontSize * 1.25 <= maxTextH) break;
+        fontSize -= 1;
+    }
+
+    ctx.fillStyle = '#e8e0c8';
+    ctx.font = 'bold ' + fontSize + 'px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const lineH = fontSize * 1.25;
+    const totalH = lines.length * lineH;
+    const startY = boxY + (boxH - totalH) / 2 + lineH / 2;
+
+    lines.forEach((line, i) => {
+        ctx.fillText(line, textX, startY + i * lineH);
+    });
 }
 
 function drawIntroFrame() {
@@ -1804,6 +1933,21 @@ function gameLoop(t) {
 
     if (gameState === 'playing') {
         updateZoom(dt);
+
+        const nowMsVoice = performance.now();
+        voiceQueue = voiceQueue.filter(v => v.endMs > nowMsVoice);
+        activeVoiceText = null;
+        for (const v of voiceQueue) {
+            if (nowMsVoice >= v.startMs && nowMsVoice < v.endMs) { activeVoiceText = v.text; break; }
+        }
+        if (activeVoiceText) {
+            hunterFaceAnimTime += dt;
+            if (hunterFaceAnimTime > 1 / 8) {
+                hunterFaceAnimTime -= 1 / 8;
+                hunterFaceFrame = (hunterFaceFrame + 1) % 4;
+            }
+        }
+
         updateHedgehog(dt);
         checkBushEntry();
         updateWolves(dt);
